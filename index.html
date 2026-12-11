@@ -628,7 +628,7 @@ function attachSoldat(p){
     PRIG.holder.add(a,b);PRIG.lights=[a,b];}
 }
 const SET_DEBOUT=[['Run',0],['Right',90],['BackR',135],['BackL',-135],['Left',-90]];
-const SET_MARCHE=[['AimWalk',0],['AimWalkRev',180]];
+const SET_MARCHE=[['AimWalk',0],['Right',90],['AimWalkRev',180],['Left',-90]];
 const SET_ACCROUPI=[['CrouchFR',45],['CrouchFLRev',135],['CrouchFRRev',-135],['CrouchFL',-45]];
 const angDiff=(a,b)=>((a-b+540)%360)-180;
 function dirPick(set,key,ang,k,out){
@@ -760,7 +760,7 @@ function animSoldat(p,dt,mx,mf,firing){
     const D={};if(mv>0){
     const wk=A.AimWalk?1-clamp((speed-2.4)/.9,0,1):0;
     dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm)*(1-wk),D);if(wk>0)dirPick(SET_MARCHE,'marche',ang,move*(1-ckm)*wk,D);
-    if(D.Run&&A.AimWalk){const a=p.aimK;D.AimWalk=D.Run*a;D.Run*=1-a;}
+    if(D.Run&&A.AimWalk){const a=p.aimK;D.AimWalk=(D.AimWalk||0)+D.Run*a;D.Run*=1-a;}
     dirPick(SET_ACCROUPI,'accroupi',ang,move*ckm,D);}
     for(const n in DIR_OF)if(!(n in D)&&(st.w[n]||0)>.001)D[n]=0;
     for(const n in D)T[n]=(T[n]||0)+D[n];
@@ -1487,8 +1487,9 @@ function updatePlayers(inp,dt){
     {const m=Math.hypot(stickX,stickF);if(m>.01){const ux=stickX/m,uf=stickF/m,F=uf>=0?7:4.5,S=5;run=1/Math.sqrt((ux/S)**2+(uf/F)**2)/m;}}
     run*=(p.crouch?.4:1)*(1-.5*p.aimK);
     const sm=Math.hypot(stickX,stickF),FULL=run*sm;let spd=FULL;
-    if(!p.crouch&&sm>.01){const wf=1-.5*p.aimK,W=(1.9+.4*Math.min(1,sm/.6))*wf;
-      spd=sm<.6?W:sm<.7?W+(FULL*.5-W)*(sm-.6)/.1:FULL*(.5+.5*(sm-.7)/.3);}
+    if(!p.crouch&&sm>.01){const W=(1.9+.4*Math.min(1,sm/.6))*(1+.25*Math.abs(stickX)/sm);
+      spd=sm<.6?W:sm<.7?W+(Math.max(W,FULL*.5)-W)*(sm-.6)/.1:Math.max(W,FULL*(.5+.5*(sm-.7)/.3));
+      if(p.aimK>0)spd=Math.min(spd,2.5+(1-p.aimK)*10);}
     let vx=sm>.01?i.mx/sm*spd*ctl:0,vz=sm>.01?i.mz/sm*spd*ctl:0;
     if(p.dashT>0){p.dashT-=dt;vx=p.dvx;vz=p.dvz;trail(p);}
     vx+=p.kx;vz+=p.kz;const kd=Math.exp(-dt*6);p.kx*=kd;p.kz*=kd;p.bcd-=dt;
