@@ -67,6 +67,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #radar{position:fixed;right:18px;bottom:14px;width:170px;height:170px;border-radius:50%;background:rgba(10,8,26,.7);border:2px solid #6e56ff;pointer-events:none}
 </style>
 <div id="adsVig" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 42%,rgba(0,0,0,.78) 100%)"></div>
+<div id="scopeV" style="position:fixed;inset:0;pointer-events:none;opacity:0;--r:180px">
+  <div style="position:absolute;inset:0;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);-webkit-mask-image:radial-gradient(circle at center,transparent calc(var(--r)*1.05),#000 calc(var(--r)*1.7));mask-image:radial-gradient(circle at center,transparent calc(var(--r)*1.05),#000 calc(var(--r)*1.7))"></div>
+  <div style="position:absolute;left:50%;bottom:-2%;width:calc(var(--r)*2.1);height:calc(50% - var(--r)*1.35);transform:translateX(-50%);background:linear-gradient(#24262c,#0c0d10 70%);border-radius:calc(var(--r)*.18) calc(var(--r)*.18) 0 0;filter:blur(5px)"></div>
+  <div style="position:absolute;inset:0;filter:blur(3px);background:radial-gradient(circle at center,transparent 0,transparent var(--r),rgba(6,7,9,.98) calc(var(--r) + 3px),rgba(28,30,36,.97) calc(var(--r)*1.38),rgba(14,15,18,.96) calc(var(--r)*1.85),rgba(14,15,18,.75) calc(var(--r)*2),transparent calc(var(--r)*2.12))"></div>
+  <div style="position:absolute;inset:0;background:radial-gradient(circle at center,transparent calc(var(--r)*.78),rgba(0,0,0,.35) var(--r),transparent calc(var(--r) + 1px))"></div>
+  <svg viewBox="-50 -50 100 100" style="position:absolute;left:50%;top:50%;width:calc(var(--r)*.34);height:calc(var(--r)*.34);transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 3px rgba(255,40,40,.8))">
+    <circle r="44" fill="none" stroke="#ff2a2a" stroke-width="6"/><circle r="3.5" fill="#ff2a2a"/></svg>
+</div>
 <div id="loupeVig" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,rgba(0,0,0,0) 0,rgba(0,0,0,0) 40vh,rgba(10,12,16,.55) 41vh,rgba(6,7,10,.96) 43.5vh)"></div>
 <div id="cross" hidden><i></i><i></i><i></i><i></i><b></b><b></b><b></b><b></b></div>
 <canvas id="radar" width="340" height="340" hidden></canvas>
@@ -97,7 +105,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
 </style>
 <section id="title" class="screen">
   <h1>NEON <b>SIEGE</b></h1>
-  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · visée droite</b></p>
+  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · vue lunette</b></p>
   <div class="slots" style="grid-template-columns:minmax(0,280px)">
     <div class="slot" id="s1"><b>J1</b><span id="s1t">Appuie sur A</span></div>
     <div class="slot" id="s2" hidden><b>J2</b><span id="s2t">—</span></div>
@@ -153,7 +161,9 @@ const camera=new THREE.PerspectiveCamera(70,1,0.1,300);
 function resize(){
   const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   scene.fog.near=25;scene.fog.far=95;
+  SCOPE.R=Math.round(Math.min(h*.25,w*.2));const sv=document.getElementById('scopeV');if(sv)sv.style.setProperty('--r',SCOPE.R+'px');
 }
+var SCOPE={on:false,mag:1,R:180};
 addEventListener('resize',resize);resize();
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 scene.add(new THREE.HemisphereLight(0x8899ff,0x110822,0.6));
@@ -1470,7 +1480,7 @@ function updatePlayers(inp,dt){
     const mm=Math.hypot(i.mx,i.mz);
     if(i.pcrouch&&p.vaultT<=0){p.crouch=!p.crouch;sfx.sw();}
     if(i.psw){setSide(p,-(p.side||1));p.sideCd=2.5;}
-    if(i.pmag&&p.soldat&&PRIG&&PRIG.loupe){p.magOn=!p.magOn;sfx.sw(.25);banner(p.magOn?'Loupe ×2,5':'Loupe rabattue','',.8);}
+    if(i.pmag&&p.soldat&&PRIG&&PRIG.loupe){p.magOn=p.magOn===false;sfx.sw(.25);banner(p.magOn?'Loupe ×2,5':'Loupe rabattue (×1)','',.8);}
     p.sideCd=(p.sideCd||0)-dt;
     if(p.soldat&&p.sideCd<=0&&(p.aimK>.3||p.fireCd>0)){p.sideCd=.3;
       const fx=Math.cos(camYaw),fz=Math.sin(camYaw),hy=1.5-.55*(p.crouchK||0),sd=p.side||1;
@@ -1980,12 +1990,12 @@ function updateCam(dt){
   if(mode!=='pause')shake=Math.max(0,shake-dt*2.2);
   const sx=(Math.random()-.5)*shake*.5,sy=(Math.random()-.5)*shake*.5;
   const p=players.find(q=>q.alive)||players[0];
-  if(mode==='title'||!p){ADSV.style.opacity=0;LOUPEV.style.opacity=0;
+  if(mode==='title'||!p){ADSV.style.opacity=0;LOUPEV.style.opacity=0;SCOPEV.style.opacity=0;SCOPE.on=false;
     if(camera.fov!==70){camera.fov=70;camera.updateProjectionMatrix();}
     const a=time*.3;camera.position.copy(toW(Math.sin(a)*5,9,HZ-2));camera.lookAt(toW(0,3,HZ-40));camPos.set(Math.sin(a)*5,9,HZ-2);return;
   }
   const fx=Math.cos(camYaw+kickY),fz=Math.sin(camYaw+kickY),rx=-fz,rz=fx;
-  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG?clamp((ak-.15)/.75,0,1):0,mz_=p.magOn&&PRIG&&PRIG.loupe?1+1.5*ads:1,fov=(70-10*ak-15*ads)/mz_+kickF;
+  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG?clamp((ak-.15)/.75,0,1):0,mz_=1,fov=(70-10*ak-15*ads)/mz_+kickF;
   camSideK+=((p.side||1)-camSideK)*Math.min(1,dt*9);
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
   const pit=camPitch-kickP,cp=Math.cos(pit),spt=Math.sin(pit),dist=(p.soldat?3.3:7.5)-(p.soldat?1:1.8)*ak+kickP*5,sh=((p.soldat?.62:1.1)+(p.soldat?.08:-.1)*ak)*camSideK;
@@ -1997,9 +2007,9 @@ function updateCam(dt){
     if(((PRIG.st.aimW||0)>.9&&!(p.reloadT>0))||!p.eyeL){PRIG.eye.getWorldPosition(EYE);world.worldToLocal(EYE);const ox=EYE.x-p.x,oz=EYE.z-p.z;p.eyeL=[ox*c+oz*s,EYE.y,-ox*s+oz*c];}
     else{const [f,y,r]=p.eyeL;EYE.set(p.x+f*c-r*s,y,p.z+f*s+r*c);}
     const k=ads*ads*(3-2*ads);px+=(EYE.x-px)*k;py+=(EYE.y-py)*k;pz+=(EYE.z-pz)*k;}
-  {const lp=!!(p.soldat&&p.magOn&&PRIG&&PRIG.loupe),look=lp&&ads>=.55;
-   if(PRIG&&PRIG.scope){PRIG.scope.visible=ads<.55;PRIG.ret.visible=ads>=.55;if(PRIG.loupe)for(const m of PRIG.loupe.body)m.visible=!look;PRIG.mesh.visible=!look;}
-   LOUPEV.style.opacity=lp?clamp((ads-.45)/.25,0,1).toFixed(2):0;}
+  {const sc=!!(p.soldat&&PRIG&&PRIG.loupe&&ads>=.55);SCOPE.on=sc;SCOPE.mag=p.magOn===false?1:2.5;
+   if(PRIG&&PRIG.scope){PRIG.scope.visible=true;PRIG.ret.visible=false;PRIG.gun.visible=!sc;PRIG.mesh.visible=!sc;}
+   SCOPEV.style.opacity=p.soldat&&PRIG&&PRIG.loupe?clamp((ads-.45)/.15,0,1).toFixed(2):0;LOUPEV.style.opacity=0;}
   if(PRIG){const M=cutMats(PRIG);if(PRIG.mesh.material!==M)PRIG.mesh.material=M;PRIG.cutU.value=p.soldat?.42+1.1*ads:0;PRIG.armU.value=p.soldat&&ads>.5?1.5:0;}
   ADSV.style.opacity=(ads*.9).toFixed(2);
   if(PRIG&&PRIG.lights){PRIG.lights[0].intensity=1.1*(1-.85*ads);PRIG.lights[1].intensity=1.4*(1-.9*ads);}
@@ -2012,6 +2022,11 @@ function updateCam(dt){
   else GUN_CUT.constant=1e6;
   updateCrosshair(p);
 }
+function scopePass(){if(!SCOPE.on||SCOPE.mag<1.01)return;
+  const f=camera.fov,c=renderer.domElement,w=c.clientWidth,h=c.clientHeight,R=SCOPE.R+4,sm=renderer.shadowMap.autoUpdate;
+  camera.fov=f/SCOPE.mag;camera.updateProjectionMatrix();renderer.shadowMap.autoUpdate=false;
+  renderer.setScissorTest(true);renderer.setScissor(w/2-R,h/2-R,2*R,2*R);renderer.render(scene,camera);renderer.setScissorTest(false);
+  renderer.shadowMap.autoUpdate=sm;camera.fov=f;camera.updateProjectionMatrix();}
 const AG_Q=new THREE.Quaternion(),AG_P=new THREE.Vector3(),AG_S=new THREE.Vector3(),AG_E=new THREE.Vector3(),AG_Q2=new THREE.Quaternion(),AG_PI=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
 function alignGun(k){const g=PRIG.gun,par=g.parent;if(!par)return;
   camera.updateMatrixWorld(true);par.updateMatrixWorld(true);g.updateMatrixWorld(true);
@@ -2023,7 +2038,7 @@ function alignGun(k){const g=PRIG.gun,par=g.parent;if(!par)return;
   AG_E.set(0,0,-1).applyQuaternion(camera.quaternion);GUN_CUT.normal.copy(AG_E);
   GUN_CUT.constant=k>.5?-AG_E.dot(camera.position)-.03:1e6;}
 const GUN_CUT=new THREE.Plane(new THREE.Vector3(0,0,1),1e6);
-const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig'),LOUPEV=document.getElementById('loupeVig');let camSideK=1;
+const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig'),LOUPEV=document.getElementById('loupeVig'),SCOPEV=document.getElementById('scopeV');let camSideK=1;
 function castAim(p,o,dx,dy,dz){
   let t0=(p.x-o.x)*dx+(1.4-o.y)*dy+(p.z-o.z)*dz+.8;if(t0<.3)t0=.3;const T=90;
   const x0=o.x+dx*t0,y0=o.y+dy*t0,z0=o.z+dz*t0,x1=o.x+dx*T,y1=o.y+dy*T,z1=o.z+dz*T;
@@ -2085,7 +2100,7 @@ function frame(now){
   if(bannerT>0){bannerT-=dt;if(bannerT<=0)$('banner').classList.remove('on');}
   hudT-=dt;if(hudT<=0&&mode!=='title'){hudT=.1;renderHud();}
   if(testOn)renderTest();
-  updateCam(dt);enableShadows();renderer.render(scene,camera);drawRadar();
+  updateCam(dt);enableShadows();renderer.render(scene,camera);scopePass();drawRadar();
 }
 toTitle();
 requestAnimationFrame(frame);
