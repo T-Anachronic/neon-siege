@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <body>
 <canvas id="c"></canvas>
 <style>
-#hud{position:fixed;inset:0;pointer-events:none}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2}
 #hud[hidden]{display:none}
 .tl,.tr,.tc,.bl,.br{position:absolute}
 .tl{left:18px;top:12px}.tr{right:18px;top:12px;text-align:right}
@@ -67,6 +67,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #radar{position:fixed;right:18px;bottom:14px;width:170px;height:170px;border-radius:50%;background:rgba(10,8,26,.7);border:2px solid #6e56ff;pointer-events:none}
 </style>
 <div id="adsVig" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 42%,rgba(0,0,0,.78) 100%)"></div>
+<div id="loupeVig" style="position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,rgba(0,0,0,0) 0,rgba(0,0,0,0) 40vh,rgba(10,12,16,.55) 41vh,rgba(6,7,10,.96) 43.5vh)"></div>
 <div id="cross" hidden><i></i><i></i><i></i><i></i><b></b><b></b><b></b><b></b></div>
 <canvas id="radar" width="340" height="340" hidden></canvas>
 <style>
@@ -103,19 +104,19 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
   </div>
   <p class="hint" id="hint">Appuie sur un bouton de ta manette</p>
   <dl class="ctrl">
-    <dt>Stick gauche</dt><dd>avancer, reculer, pas de côté</dd>
+    <dt>Stick gauche</dt><dd>avancer, reculer, pas de côté (poussé légèrement : marcher)</dd>
     <dt>Stick droit</dt><dd>tourner la caméra (regarder)</dd>
     <dt>RT / RB</dt><dd>tirer vers la mire</dd>
     <dt>Croix ← →</dt><dd>changer d'arme (débloquées avec le score)</dd><dt>X</dt><dd>recharger (automatique quand le chargeur est vide)</dd>
     <dt>Croix ↑ / ↓</dt><dd>activer / mettre en réserve les bonus</dd>
     <dt>LT</dt><dd>viser à travers la lunette (précis, tir à la tête = double dégâts)</dd>
-    <dt>Clic stick droit</dt><dd>changer d'épaule (automatique le long d'un mur)</dd>
+    <dt>Clic stick gauche</dt><dd>basculer la loupe ×2,5 devant le viseur (zoom en visée)</dd><dt>Clic stick droit</dt><dd>changer d'épaule (automatique le long d'un mur)</dd>
     <dt>A ou LB</dt><dd>dash · devant un abri : sauter par-dessus</dd>
     <dt>B</dt><dd>s'accroupir / se relever (accroupi derrière un abri = protégé)</dd>
     <dt>Y</dt><dd>lancer une grenade</dd>
     <dt>Start</dt><dd>pause</dd>
   </dl>
-  <p class="small">Clavier + souris : ZQSD pour bouger, souris ou flèches pour regarder (clique dans le jeu pour capturer la souris), clic gauche ou Maj pour tirer, clic droit (ou V) pour viser à travers le viseur, X pour changer d'épaule, Espace pour le dash ou sauter un abri, C pour s'accroupir, G pour une grenade, R pour recharger, E ou 1-2-3-4 pour changer d'arme, M pour couper / remettre le son, B / F pour activer / mettre en réserve les bonus, Entrée pour valider, Échap pour la pause. Y (ou T) : tester la manette.</p>
+  <p class="small">Clavier + souris : ZQSD pour bouger, souris ou flèches pour regarder (clique dans le jeu pour capturer la souris), clic gauche ou Maj pour tirer, clic droit (ou V) pour viser à travers le viseur, X pour changer d'épaule, N pour la loupe ×2,5, Alt (option) maintenu pour marcher, Espace pour le dash ou sauter un abri, C pour s'accroupir, G pour une grenade, R pour recharger, E ou 1-2-3-4 pour changer d'arme, M pour couper / remettre le son, B / F pour activer / mettre en réserve les bonus, Entrée pour valider, Échap pour la pause. Y (ou T) : tester la manette.</p>
   <p class="small" id="bestTitle"></p>
   <p class="small" style="opacity:.7">Crédit : modèle 3D « AR-15 » par IVA (Sketchfab), licence CC BY 4.0.</p>
   <pre id="test" hidden></pre>
@@ -443,7 +444,7 @@ function modelMats(M,tint){const k=tint==null?0xffffff:tint;
 function buildClips(anims){
   const L=[],add=(name,c)=>{c.name=name;c.uuid=THREE.MathUtils.generateUUID();L.push([name,c]);};
   for(const n in anims)if(n!=='_infos')add(n,THREE.AnimationClip.parse(anims[n]));
-  for(const n of ['CrouchFL','CrouchFR'])if(anims[n])add(n+'Rev',THREE.AnimationClip.parse(anims[n]));
+  for(const n of ['CrouchFL','CrouchFR','AimWalk'])if(anims[n])add(n+'Rev',THREE.AnimationClip.parse(anims[n]));
   const UPPER=/Spine|Neck|Head|Shoulder|Arm|Hand/;
   for(const [src,name] of [['Fire','FireUp'],['Aim','AimUp'],['Throw','ThrowUp'],['Reload','ReloadUp'],['ReloadWalk','ReloadWalkUp']])if(anims[src]){
     const c=THREE.AnimationClip.parse(anims[src]);c.tracks=c.tracks.filter(t=>UPPER.test(t.name));add(name,c);}
@@ -481,7 +482,7 @@ function buildRig(M,o){
   const mixer=new THREE.AnimationMixer(root),actions={};
   for(const [name,clip] of CLIPS){const a=mixer.clipAction(clip);a.timeScale=0;a.setEffectiveWeight(0);a.play();actions[name]=a;}
   const bone={};bones.forEach(b=>{bone[b.name]=b;});
-  return{ready:true,state:'prêt',holder,mixer,actions,info:ANIM_INFO,gun,gunMat,mesh,muzzle,eye,scope:RF.scope,ret:RF.ret,flash,flashMat,flameMat,flashLight,flashT:0,root,bone,st:newSt()};
+  return{ready:true,state:'prêt',holder,mixer,actions,info:ANIM_INFO,gun,gunMat,mesh,muzzle,eye,scope:RF.scope,ret:RF.ret,loupe:RF.loupe||null,flash,flashMat,flameMat,flashLight,flashT:0,root,bone,st:newSt()};
 }
 function disposeRig(rig){if(!rig)return;rig.mixer.stopAllAction();rig.mixer.uncacheRoot(rig.root);if(rig.mesh.skeleton)rig.mesh.skeleton.dispose();rig.gunMat.dispose();rig.flashMat.dispose();rig.flameMat.dispose();}
 const GUN_BOX={},GUN_DARK=new THREE.MeshStandardMaterial({color:0x17181c,roughness:.55,metalness:.5});
@@ -591,10 +592,12 @@ async function loadRifle3D(){const base='assets/gun/web/';
 function buildRifle(gunMat,light){
   if(light&&RIFLE3D){const gun=new THREE.Group(),scope=new THREE.Group();gun.add(scope);
     for(const p of RIFLE3D.parts){const m=new THREE.Mesh(p.geo,p.mat);(p.fam==='loupe'?scope:gun).add(m);}
+    const LB=new THREE.Box3();for(const p of RIFLE3D.parts)if(p.fam==='loupe'){p.geo.computeBoundingBox();LB.union(p.geo.boundingBox);}
+    const LS=1.3,LY=RIFLE3D.sight[1];scope.scale.set(LS,LS,1);scope.position.y=LY*(1-LS);
     const muzzle=new THREE.Object3D();muzzle.position.fromArray(RIFLE3D.muzzle);gun.add(muzzle);
     const Y=RIFLE3D.sight[1],eye=new THREE.Object3D();eye.position.set(0,Y,-26);gun.add(eye);
     const ret=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),HOLO_RET);ret.position.set(0,Y,RIFLE3D.sight[2]+.3);ret.rotation.y=Math.PI;ret.visible=false;ret.renderOrder=5;gun.add(ret);
-    return{gun,muzzle,eye,scope,ret};}
+    return{gun,muzzle,eye,scope,ret,loupe:{rear:LB.min.z,body:gun.children.filter(c=>c.isMesh&&c!==ret)}};}
   const G=rifleGeo(),gun=new THREE.Group();
   for(const [k,m] of [['dark',GUN_DARK],['metal',GUN_METAL],['poly',GUN_POLY],['neon',gunMat]])gun.add(new THREE.Mesh(G[k],m));
   const muzzle=new THREE.Object3D();muzzle.position.set(0,ry(600),rz(1556));gun.add(muzzle);
@@ -625,6 +628,7 @@ function attachSoldat(p){
     PRIG.holder.add(a,b);PRIG.lights=[a,b];}
 }
 const SET_DEBOUT=[['Run',0],['Right',90],['BackR',135],['BackL',-135],['Left',-90]];
+const SET_MARCHE=[['AimWalk',0],['AimWalkRev',180]];
 const SET_ACCROUPI=[['CrouchFR',45],['CrouchFLRev',135],['CrouchFRRev',-135],['CrouchFL',-45]];
 const angDiff=(a,b)=>((a-b+540)%360)-180;
 function dirPick(set,key,ang,k,out){
@@ -633,7 +637,7 @@ function dirPick(set,key,ang,k,out){
   const cur=L.find(e=>e[0]===st.cur[key]);if(cur&&Math.abs(angDiff(ang,cur[1]))<bd+12)best=cur;
   st.cur[key]=best[0];out[best[0]]=(out[best[0]]||0)+k;
 }
-const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,[['AimWalk',0],['Walk',0]]))DIR_OF[n]=d;
+const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,SET_MARCHE))DIR_OF[n]=d;
 const QY=new THREE.Quaternion(),VY=new THREE.Vector3(),QP=new THREE.Quaternion();
 function rotRootY(bone,a){if(!bone)return;QP.identity();for(let o=bone.parent;o&&o!==SOLDAT.root;o=o.parent)QP.premultiply(o.quaternion);
   VY.set(0,1,0).applyQuaternion(QP.invert());bone.quaternion.premultiply(QY.setFromAxisAngle(VY,a));}
@@ -753,9 +757,10 @@ function animSoldat(p,dt,mx,mf,firing){
     T.Idle=(T.Idle||0)+idle*(1-kc)*(1-aimPose);T.Aim=(T.Aim||0)+idle*(1-kc)*aimPose;
     if(!A.Aim)T.Idle+=T.Aim||0;
     const ckm=A.CrouchFL?ck:0;
-    const D={};if(mv>0){dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm),D);
+    const D={};if(mv>0){
+    const wk=A.AimWalk?1-clamp((speed-2.4)/.9,0,1):0;
+    dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm)*(1-wk),D);if(wk>0)dirPick(SET_MARCHE,'marche',ang,move*(1-ckm)*wk,D);
     if(D.Run&&A.AimWalk){const a=p.aimK;D.AimWalk=D.Run*a;D.Run*=1-a;}
-    if(D.Run&&A.Walk){const t=clamp((speed-1.3)/1.7,0,1);D.Walk=D.Run*(1-t);D.Run*=t;}
     dirPick(SET_ACCROUPI,'accroupi',ang,move*ckm,D);}
     for(const n in DIR_OF)if(!(n in D)&&(st.w[n]||0)>.001)D[n]=0;
     for(const n in D)T[n]=(T[n]||0)+D[n];
@@ -964,18 +969,19 @@ function readInput(src){
     o.x=k('KeyE');for(let n=0;n<4;n++)if(k('Digit'+(n+1)))o.slot=n;
     o.bon=k('KeyB');o.boff=k('KeyF');o.rl=k('KeyR');o.sw=k('KeyX');
     o.fire=mouseDown||k('ShiftLeft')||k('ShiftRight');
-    o.aim=mouseAim||k('KeyV');o.crouch=k('KeyC')||k('ControlLeft');o.gren=k('KeyG');
+    o.aim=mouseAim||k('KeyV');o.crouch=k('KeyC')||k('ControlLeft');o.gren=k('KeyG');o.mag=k('KeyN');
+    if(k('AltLeft')||k('AltRight')){o.mx*=.45;o.mz*=.45;}
   }else{
     const g=gp()[src];if(!g)return null;
     const B=i=>!!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>.5)),A=i=>g.axes[i]||0;
     [o.mx,o.mz]=dz(A(0),A(1));[o.ax,o.az]=dz(A(2),A(3));
     o.bon=B(12);o.boff=B(13);
     o.wl=B(14);o.wr=B(15);
-    o.fire=B(7)||B(5);o.dash=B(0)||B(4);o.aim=B(6);o.crouch=B(1);o.gren=B(3);o.a=B(0);o.b=B(1);o.y=B(3);o.start=B(9)||B(16);o.back=B(8);o.rl=B(2);o.sw=B(11);
+    o.fire=B(7)||B(5);o.dash=B(0)||B(4);o.aim=B(6);o.crouch=B(1);o.gren=B(3);o.a=B(0);o.b=B(1);o.y=B(3);o.start=B(9)||B(16);o.back=B(8);o.rl=B(2);o.sw=B(11);o.mag=B(10);
   }
   const p=prev[src]||{};
-  o.pa=o.a&&!p.a;o.pb=o.b&&!p.b;o.py=o.y&&!p.y;o.pstart=o.start&&!p.start;o.pback=o.back&&!p.back;o.pdash=o.dash&&!p.dash;o.px=o.x&&!p.x;o.pwl=o.wl&&!p.wl;o.pwr=o.wr&&!p.wr;o.pbon=o.bon&&!p.bon;o.pboff=o.boff&&!p.boff;o.pcrouch=o.crouch&&!p.crouch;o.pgren=o.gren&&!p.gren;o.prl=o.rl&&!p.rl;o.psw=o.sw&&!p.sw;
-  prev[src]={a:o.a,b:o.b,y:o.y,start:o.start,back:o.back,dash:o.dash,x:o.x,wl:o.wl,wr:o.wr,bon:o.bon,boff:o.boff,crouch:o.crouch,gren:o.gren,rl:o.rl,sw:o.sw};
+  o.pa=o.a&&!p.a;o.pb=o.b&&!p.b;o.py=o.y&&!p.y;o.pstart=o.start&&!p.start;o.pback=o.back&&!p.back;o.pdash=o.dash&&!p.dash;o.px=o.x&&!p.x;o.pwl=o.wl&&!p.wl;o.pwr=o.wr&&!p.wr;o.pbon=o.bon&&!p.bon;o.pboff=o.boff&&!p.boff;o.pcrouch=o.crouch&&!p.crouch;o.pgren=o.gren&&!p.gren;o.prl=o.rl&&!p.rl;o.psw=o.sw&&!p.sw;o.pmag=o.mag&&!p.mag;
+  prev[src]={a:o.a,b:o.b,y:o.y,start:o.start,back:o.back,dash:o.dash,x:o.x,wl:o.wl,wr:o.wr,bon:o.bon,boff:o.boff,crouch:o.crouch,gren:o.gren,rl:o.rl,sw:o.sw,mag:o.mag};
   if(o.pa||o.pstart)audio();
   return o;
 }
@@ -1438,12 +1444,12 @@ function updatePlayers(inp,dt){
   for(const p of players){
     let i=inp[p.src]||ZERO;
     p.inv=Math.max(0,p.inv-dt);p.dashCd-=dt;for(const k in p.pw)p.pw[k]=Math.max(0,p.pw[k]-dt);
-    if(!p.alive&&p.respawnT>0){p.respawnT-=dt;if(p.respawnT<=0)respawn(p);else{p.g.position.set(p.x,.6,p.z);continue;}}
+    if(!p.alive&&p.respawnT>0){p.respawnT-=dt;if(p.respawnT<=0)respawn(p);else{p.g.position.set(p.x,p.soldat?.9:.6,p.z);continue;}}
     if(!p.alive){
       const mate=players.find(q=>q!==p&&q.alive&&Math.hypot(q.x-p.x,q.z-p.z)<3.5);
       p.rev=mate?p.rev+dt:Math.max(0,p.rev-dt*.5);const s=1+p.rev;p.ring.scale.set(s,s,s);
       if(p.rev>=2){revive(p);banner('J'+(p.i+1)+' est de retour','',1.2);}
-      p.g.position.set(p.x,.6,p.z);continue;
+      p.g.position.set(p.x,p.soldat?.9:.6,p.z);continue;
     }
     p.aiming=!!i.aim&&p.vaultT<=0&&!(p.reloadT>0);  p.aimK+=((p.aiming?1:0)-p.aimK)*Math.min(1,dt*10);
     const sens=1-.45*p.aimK;
@@ -1457,6 +1463,7 @@ function updatePlayers(inp,dt){
     const mm=Math.hypot(i.mx,i.mz);
     if(i.pcrouch&&p.vaultT<=0){p.crouch=!p.crouch;sfx.sw();}
     if(i.psw){setSide(p,-(p.side||1));p.sideCd=2.5;}
+    if(i.pmag&&p.soldat&&PRIG&&PRIG.loupe){p.magOn=!p.magOn;sfx.sw(.25);banner(p.magOn?'Loupe ×2,5':'Loupe rabattue','',.8);}
     p.sideCd=(p.sideCd||0)-dt;
     if(p.soldat&&p.sideCd<=0&&(p.aimK>.3||p.fireCd>0)){p.sideCd=.3;
       const fx=Math.cos(camYaw),fz=Math.sin(camYaw),hy=1.5-.55*(p.crouchK||0),sd=p.side||1;
@@ -1479,7 +1486,10 @@ function updatePlayers(inp,dt){
     let run=0;
     {const m=Math.hypot(stickX,stickF);if(m>.01){const ux=stickX/m,uf=stickF/m,F=uf>=0?7:4.5,S=5;run=1/Math.sqrt((ux/S)**2+(uf/F)**2)/m;}}
     run*=(p.crouch?.4:1)*(1-.5*p.aimK);
-    let vx=i.mx*run*Math.hypot(stickX,stickF)*ctl,vz=i.mz*run*Math.hypot(stickX,stickF)*ctl;
+    const sm=Math.hypot(stickX,stickF),FULL=run*sm;let spd=FULL;
+    if(!p.crouch&&sm>.01){const wf=1-.5*p.aimK,W=(1.9+.4*Math.min(1,sm/.6))*wf;
+      spd=sm<.6?W:sm<.7?W+(FULL*.5-W)*(sm-.6)/.1:FULL*(.5+.5*(sm-.7)/.3);}
+    let vx=sm>.01?i.mx/sm*spd*ctl:0,vz=sm>.01?i.mz/sm*spd*ctl:0;
     if(p.dashT>0){p.dashT-=dt;vx=p.dvx;vz=p.dvz;trail(p);}
     vx+=p.kx;vz+=p.kz;const kd=Math.exp(-dt*6);p.kx*=kd;p.kz*=kd;p.bcd-=dt;
     let nx=p.x+(p.vaultT>0?0:vx*dt),nz=p.z+(p.vaultT>0?0:vz*dt);
@@ -1961,12 +1971,12 @@ function updateCam(dt){
   if(mode!=='pause')shake=Math.max(0,shake-dt*2.2);
   const sx=(Math.random()-.5)*shake*.5,sy=(Math.random()-.5)*shake*.5;
   const p=players.find(q=>q.alive)||players[0];
-  if(mode==='title'||!p){ADSV.style.opacity=0;
+  if(mode==='title'||!p){ADSV.style.opacity=0;LOUPEV.style.opacity=0;
     if(camera.fov!==70){camera.fov=70;camera.updateProjectionMatrix();}
     const a=time*.3;camera.position.copy(toW(Math.sin(a)*5,9,HZ-2));camera.lookAt(toW(0,3,HZ-40));camPos.set(Math.sin(a)*5,9,HZ-2);return;
   }
   const fx=Math.cos(camYaw+kickY),fz=Math.sin(camYaw+kickY),rx=-fz,rz=fx;
-  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG?clamp((ak-.15)/.75,0,1):0,fov=70-10*ak-15*ads+kickF;
+  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG?clamp((ak-.15)/.75,0,1):0,mz_=p.magOn&&PRIG&&PRIG.loupe?1+1.5*ads:1,fov=(70-10*ak-15*ads)/mz_+kickF;
   camSideK+=((p.side||1)-camSideK)*Math.min(1,dt*9);
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
   const pit=camPitch-kickP,cp=Math.cos(pit),spt=Math.sin(pit),dist=(p.soldat?3.3:7.5)-(p.soldat?1:1.8)*ak+kickP*5,sh=((p.soldat?.62:1.1)+(p.soldat?.08:-.1)*ak)*camSideK;
@@ -1978,7 +1988,9 @@ function updateCam(dt){
     if(((PRIG.st.aimW||0)>.9&&!(p.reloadT>0))||!p.eyeL){PRIG.eye.getWorldPosition(EYE);world.worldToLocal(EYE);const ox=EYE.x-p.x,oz=EYE.z-p.z;p.eyeL=[ox*c+oz*s,EYE.y,-ox*s+oz*c];}
     else{const [f,y,r]=p.eyeL;EYE.set(p.x+f*c-r*s,y,p.z+f*s+r*c);}
     const k=ads*ads*(3-2*ads);px+=(EYE.x-px)*k;py+=(EYE.y-py)*k;pz+=(EYE.z-pz)*k;}
-  if(PRIG&&PRIG.scope){const v=ads<.55;PRIG.scope.visible=v;PRIG.ret.visible=!v;}
+  {const lp=!!(p.soldat&&p.magOn&&PRIG&&PRIG.loupe),look=lp&&ads>=.55;
+   if(PRIG&&PRIG.scope){PRIG.scope.visible=ads<.55;PRIG.ret.visible=ads>=.55;if(PRIG.loupe)for(const m of PRIG.loupe.body)m.visible=!look;PRIG.mesh.visible=!look;}
+   LOUPEV.style.opacity=lp?clamp((ads-.45)/.25,0,1).toFixed(2):0;}
   if(PRIG){const M=cutMats(PRIG);if(PRIG.mesh.material!==M)PRIG.mesh.material=M;PRIG.cutU.value=p.soldat?.42+1.1*ads:0;}
   ADSV.style.opacity=(ads*.9).toFixed(2);
   if(PRIG&&PRIG.lights){PRIG.lights[0].intensity=1.1*(1-.85*ads);PRIG.lights[1].intensity=1.4*(1-.9*ads);}
@@ -1989,7 +2001,7 @@ function updateCam(dt){
   if(p.soldat)castAim(p,camPos,dx_,dy_,dz_);
   updateCrosshair(p);
 }
-const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig');let camSideK=1;
+const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig'),LOUPEV=document.getElementById('loupeVig');let camSideK=1;
 function castAim(p,o,dx,dy,dz){
   let t0=(p.x-o.x)*dx+(1.4-o.y)*dy+(p.z-o.z)*dz+.8;if(t0<.3)t0=.3;const T=90;
   const x0=o.x+dx*t0,y0=o.y+dy*t0,z0=o.z+dz*t0,x1=o.x+dx*T,y1=o.y+dy*T,z1=o.z+dz*T;
