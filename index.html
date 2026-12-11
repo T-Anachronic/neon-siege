@@ -108,7 +108,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
     <dt>RT / RB</dt><dd>tirer vers la mire</dd>
     <dt>Croix ← →</dt><dd>changer d'arme (débloquées avec le score)</dd><dt>X</dt><dd>recharger (automatique quand le chargeur est vide)</dd>
     <dt>Croix ↑ / ↓</dt><dd>activer / mettre en réserve les bonus</dd>
-    <dt>LT</dt><dd>viser à travers le viseur holographique (précis, tir à la tête = double dégâts)</dd>
+    <dt>LT</dt><dd>viser à travers la lunette (précis, tir à la tête = double dégâts)</dd>
     <dt>Clic stick droit</dt><dd>changer d'épaule (automatique le long d'un mur)</dd>
     <dt>A ou LB</dt><dd>dash · devant un abri : sauter par-dessus</dd>
     <dt>B</dt><dd>s'accroupir / se relever (accroupi derrière un abri = protégé)</dd>
@@ -117,6 +117,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
   </dl>
   <p class="small">Clavier + souris : ZQSD pour bouger, souris ou flèches pour regarder (clique dans le jeu pour capturer la souris), clic gauche ou Maj pour tirer, clic droit (ou V) pour viser à travers le viseur, X pour changer d'épaule, Espace pour le dash ou sauter un abri, C pour s'accroupir, G pour une grenade, R pour recharger, E ou 1-2-3-4 pour changer d'arme, M pour couper / remettre le son, B / F pour activer / mettre en réserve les bonus, Entrée pour valider, Échap pour la pause. Y (ou T) : tester la manette.</p>
   <p class="small" id="bestTitle"></p>
+  <p class="small" style="opacity:.7">Crédit : modèle 3D « AR-15 » par IVA (Sketchfab), licence CC BY 4.0.</p>
   <pre id="test" hidden></pre>
 </section>
 <section id="pause" class="screen" hidden>
@@ -164,11 +165,12 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(HX*2,HZ*2),new THREE.MeshStan
 floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;world.add(floor);
 {const v=[];for(let z=-HZ;z<=HZ;z+=4)v.push(-HX,.02,z,HX,.02,z);for(let x=-HX;x<=HX;x+=5)v.push(x,.02,-HZ,x,.02,HZ);
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
- world.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x3a2d7a})));}
-const plinth=new THREE.Mesh(new THREE.BoxGeometry(HX*2+1.2,4,HZ*2+1.2),new THREE.MeshStandardMaterial({color:0x0b0920,emissive:0x1a1250,emissiveIntensity:.6,roughness:.8}));
+ world.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x2a2158})));}
+const plinth=new THREE.Mesh(new THREE.BoxGeometry(HX*2+1.2,4,HZ*2+1.2),new THREE.MeshStandardMaterial({color:0x0b0920,emissive:0x1a1250,emissiveIntensity:.4,roughness:.8}));
 plinth.position.y=-2.01;world.add(plinth);
-const wallMat=new THREE.MeshStandardMaterial({color:0x221a55,emissive:0x2a1f80,emissiveIntensity:.55,roughness:.6,transparent:true,opacity:.92});
-const edgeMat=new THREE.MeshBasicMaterial({color:0x9d8bff});
+const wallMat=new THREE.MeshStandardMaterial({color:0x221a55,emissive:0x2a1f80,emissiveIntensity:.32,roughness:.6,transparent:true,opacity:.92});
+const NEON=.55,neonCol=c=>new THREE.Color(c).multiplyScalar(NEON);
+const edgeMat=new THREE.MeshBasicMaterial({color:neonCol(0x9d8bff)});
 [[0,-HZ-.3,HX*2+1.2,.6,WALL_H],[0,HZ+.3,HX*2+1.2,.6,WALL_LOW],[-HX-.3,0,.6,HZ*2,WALL_H],[HX+.3,0,.6,HZ*2,WALL_LOW]].forEach(([x,z,w,d,h])=>{
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);m.position.set(x,h/2,z);m.receiveShadow=true;m.castShadow=h>1;world.add(m);
   const e=new THREE.Mesh(new THREE.BoxGeometry(w+.04,.14,d+.04),edgeMat);e.position.set(x,h,z);world.add(e);
@@ -178,10 +180,10 @@ for(let z=-HZ+10,n=0;z<HZ;z+=20,n++){
   for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.8,9,.8),am);p.position.set(s*(HX+.5),4.5,z);world.add(p);}
   const t=new THREE.Mesh(new THREE.BoxGeometry(HX*2+1.8,.6,.8),am);t.position.set(0,9,z);world.add(t);
 }
-function MBa(c){return new THREE.MeshBasicMaterial({color:c});}
+function MBa(c){return new THREE.MeshBasicMaterial({color:neonCol(c)});}
 function enableShadows(){scene.traverse(o=>{if(o.isMesh&&!o.castShadow&&o.material&&!o.material.transparent&&o!==floor&&o!==plinth)o.castShadow=true;});}
 const MAZE_H=4,COVER_H=1.1;
-const mazeMat=new THREE.MeshStandardMaterial({color:0x1d1748,emissive:0x2a1f80,emissiveIntensity:.45,roughness:.55});
+const mazeMat=new THREE.MeshStandardMaterial({color:0x1d1748,emissive:0x2a1f80,emissiveIntensity:.28,roughness:.55});
 const coverMat=new THREE.MeshStandardMaterial({color:0x2c2646,emissive:0x140c38,roughness:.45,metalness:.4});
 const edgeCyan=MBa(0x29f0ff),edgePink=MBa(0xff3fa4),edgeAmber=MBa(0xffb020);
 let RECTS=[],openE=[],openS=[],mazeG=null,flow=null;
@@ -420,7 +422,7 @@ function makeTrooper(col){
 function shipMesh(i){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.ConeGeometry(.8,2.1,4),MS(PCOL[i]));body.rotation.set(Math.PI/4,0,-Math.PI/2);g.add(body);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.08,6,24),MB(PCOL[i]));ring.rotation.x=Math.PI/2;g.add(ring);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.25,.08,6,24),new THREE.MeshBasicMaterial({color:new THREE.Color(PCOL[i]).multiplyScalar(.5)}));ring.rotation.x=Math.PI/2;g.add(ring);
   g.userData={body,ring};return g;
 }
 let SOLDAT={ready:false,state:'chargement…'},PRIG=null,CLIPS=null,ANIM_INFO={};const EMODELS=[];
@@ -468,63 +470,18 @@ function buildRig(M,o){
   const holder=new THREE.Group();holder.add(root);holder.position.y=-.9;
   const hand=bones.find(b=>/RightHand$/.test(b.name)),gc=o.gunCol||0x29f0ff;
   const gunMat=new THREE.MeshStandardMaterial({color:gc,emissive:gc,emissiveIntensity:.8,roughness:.3});
-  const metal=GUN_METAL,poly=GUN_POLY,blk=GUN_DARK,Z=16.5;
-  const gun=new THREE.Group(),geo=(k,f)=>GUN_BOX[k]||(GUN_BOX[k]=f());
-  const part=(w,h,d,x,y,z,m,rx)=>{const b=new THREE.Mesh(geo(w+','+h+','+d,()=>new THREE.BoxGeometry(w,h,d)),m);b.position.set(x,y,z+Z);if(rx)b.rotation.x=rx;gun.add(b);return b;};
-  const cyl=(r,len,x,y,z,m,n,open)=>{const b=new THREE.Mesh(geo('c'+r+','+len+','+n+(open?'o':''),()=>new THREE.CylinderGeometry(r,r,len,n,1,!!open)),m);
-    b.rotation.x=Math.PI/2;b.position.set(x,y,z+Z);gun.add(b);return b;};
-  part(4.6,4.4,24,0,1.6,-6,metal);
-  part(4.2,3.6,14,0,-2.2,-8,metal);
-  part(.4,1.8,5,-2.4,1.8,-5,blk);
-  part(5.6,.9,2,0,3.5,-17,blk);
-  part(2.2,.9,48,0,4.25,6,blk);
-  cyl(2.7,20,0,1.4,21,poly,8);
-  part(.35,.5,16,2.72,1.4,21,gunMat);part(.35,.5,16,-2.72,1.4,21,gunMat);
-  cyl(.8,10,0,1.4,36,blk,12);
-  cyl(1.3,5,0,1.4,43.5,metal,10);
-  part(2.8,.5,1.1,0,1.4,42.5,blk);part(2.8,.5,1.1,0,1.4,44.5,blk);
-  part(3.2,6.5,6.2,0,-6.6,-4,poly,-.12);part(3.2,6,5.9,0,-11.8,-3.1,poly,-.3);
-  part(3.2,9,3.8,0,-7.2,-12.5,poly,.32);
-  part(.8,.6,7,0,-4.9,-8.5,blk);part(.5,2,.5,0,-3.6,-8.3,blk);
-  cyl(1.4,14,0,1.1,-25,metal,12);
-  part(4,6.4,11,0,-.6,-32,poly);part(4.2,7,1.4,0,-.6,-38.5,blk);
-  part(.35,.5,6,2.05,-.6,-32,gunMat);part(.35,.5,6,-2.05,-.6,-32,gunMat);
+  const RF=buildRifle(gunMat,!!o.light),gun=RF.gun,muzzle=RF.muzzle,eye=RF.eye;
   if(hand){hand.add(gun);gun.position.set(GUN_POS[0],GUN_POS[1],GUN_POS[2]);gun.rotation.set(GUN_ROT[0],GUN_ROT[1],GUN_ROT[2]);}
-  const muzzle=new THREE.Object3D();muzzle.position.set(0,1.4,46.5+Z);gun.add(muzzle);
   const flashMat=addMat(0xffffff,TX.star),flameMat=addMat(0xffffff,TX.streak);
   const flash=new THREE.Group(),fr=new THREE.Mesh(G.plane,flashMat);fr.scale.set(13,13,1);flash.add(fr);
   for(const r of [0,Math.PI/2]){const pl=new THREE.Mesh(G.plane,flameMat);pl.scale.set(26,9,1);pl.rotation.set(0,-Math.PI/2,0);
     const piv=new THREE.Group();piv.rotation.z=r;pl.position.z=13;piv.add(pl);flash.add(piv);}
   flash.visible=false;muzzle.add(flash);
-  if(o.light){
-    const rr=(sh,w,h,r,cx,cy)=>{const x=cx-w/2,y=cy-h/2;sh.moveTo(x+r,y);sh.lineTo(x+w-r,y);sh.quadraticCurveTo(x+w,y,x+w,y+r);sh.lineTo(x+w,y+h-r);
-      sh.quadraticCurveTo(x+w,y+h,x+w-r,y+h);sh.lineTo(x+r,y+h);sh.quadraticCurveTo(x,y+h,x,y+h-r);sh.lineTo(x,y+r);sh.quadraticCurveTo(x,y,x+r,y);return sh;};
-    const ext=(shape,depth,bev)=>new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:!!bev,bevelThickness:bev||0,bevelSize:bev||0,bevelSegments:2,curveSegments:6});
-    const mesh=(g,m,x,y,z)=>{const k=new THREE.Mesh(g,m);k.position.set(x,y,z+Z);gun.add(k);return k;};
-    mesh(ext(rr(new THREE.Shape(),3.6,2.6,.6,0,0),10,.15),HOLO_BODY,0,6,-12);
-    const hood=rr(new THREE.Shape(),5.5,4.7,.7,0,0);hood.holes.push(rr(new THREE.Path(),5.1,4.3,.5,0,0));
-    mesh(ext(hood,6,.08),HOLO_BODY,0,9.8,-9);
-    const lip=rr(new THREE.Shape(),5.8,5,.8,0,0);lip.holes.push(rr(new THREE.Path(),5.1,4.3,.5,0,0));mesh(ext(lip,.7,.08),HOLO_BODY,0,9.8,-3.2);
-    const pane=geo('holoPane',()=>new THREE.PlaneGeometry(5.1,4.3));
-    mesh(pane,GUN_GLASS,0,9.8,-3.4);mesh(pane,GUN_GLASS,0,9.8,-8.8);
-    const ret=mesh(geo('holoRet',()=>new THREE.PlaneGeometry(3.4,3.4)),HOLO_RET,0,9.8,-3.45);ret.rotation.y=Math.PI;
-    part(.6,.35,.4,-.8,6.3,-12.2,blk);part(.6,.35,.4,.8,6.3,-12.2,blk);
-    const cap=new THREE.Mesh(geo('holoCap',()=>new THREE.CylinderGeometry(.75,.75,.8,14)),HOLO_BODY);cap.rotation.z=Math.PI/2;cap.position.set(2.1,6,-4+Z);gun.add(cap);
-    part(3.8,.9,4,0,5.1,-7,blk);const sc=new THREE.Mesh(geo('holoScrew',()=>new THREE.CylinderGeometry(.45,.45,.6,10)),metal);sc.rotation.z=Math.PI/2;sc.position.set(-2.1,5.1,-7+Z);gun.add(sc);
-    const rs=new THREE.Shape();rs.moveTo(0,0);for(let i=0;i<20;i++){const z0=i*1.4;rs.lineTo(z0,.55);rs.lineTo(z0+.8,.55);rs.lineTo(z0+.8,.25);rs.lineTo(z0+1.4,.25);}
-    rs.lineTo(28,0);rs.lineTo(0,0);
-    const rail=new THREE.Mesh(geo('rail',()=>ext(rs,2.2)),blk);rail.rotation.y=-Math.PI/2;rail.position.set(1.1,4.65,1+Z);gun.add(rail);
-    const fs_=new THREE.Shape();fs_.moveTo(0,0);fs_.lineTo(6,0);fs_.lineTo(4.4,2.6);fs_.lineTo(1.4,2.6);fs_.lineTo(0,0);
-    const tower=new THREE.Mesh(geo('tower',()=>ext(fs_,1.8,.15)),blk);tower.rotation.y=-Math.PI/2;tower.position.set(.9,4.6,26+Z);gun.add(tower);
-    part(.5,2.6,1.3,1,8.4,29,blk);part(.5,2.6,1.3,-1,8.4,29,blk);
-    part(.8,.6,1.3,0,7.3,29,blk);part(.3,1.6,.3,0,8.3,29,blk);
-  }
-  const eye=new THREE.Object3D();eye.position.set(0,9.8,-45+Z);gun.add(eye);
   let flashLight=null;if(o.light){flashLight=new THREE.PointLight(0x9fe8ff,0,4);muzzle.add(flashLight);}
   const mixer=new THREE.AnimationMixer(root),actions={};
   for(const [name,clip] of CLIPS){const a=mixer.clipAction(clip);a.timeScale=0;a.setEffectiveWeight(0);a.play();actions[name]=a;}
   const bone={};bones.forEach(b=>{bone[b.name]=b;});
-  return{ready:true,state:'prêt',holder,mixer,actions,info:ANIM_INFO,gun,gunMat,mesh,muzzle,eye,flash,flashMat,flameMat,flashLight,flashT:0,root,bone,st:newSt()};
+  return{ready:true,state:'prêt',holder,mixer,actions,info:ANIM_INFO,gun,gunMat,mesh,muzzle,eye,scope:RF.scope,ret:RF.ret,flash,flashMat,flameMat,flashLight,flashT:0,root,bone,st:newSt()};
 }
 function disposeRig(rig){if(!rig)return;rig.mixer.stopAllAction();rig.mixer.uncacheRoot(rig.root);if(rig.mesh.skeleton)rig.mesh.skeleton.dispose();rig.gunMat.dispose();rig.flashMat.dispose();rig.flameMat.dispose();}
 const GUN_BOX={},GUN_DARK=new THREE.MeshStandardMaterial({color:0x17181c,roughness:.55,metalness:.5});
@@ -538,7 +495,116 @@ const GUN_METAL=new THREE.MeshStandardMaterial({color:0x2e3036,roughness:.55,met
         for(const [x,y] of [[64,20],[64,108],[20,64],[108,64]]){g.beginPath();g.arc(x,y,1.8,0,6.283);g.fill();}
         return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});})(),
       GUN_GLASS=new THREE.MeshStandardMaterial({color:0x6a8cff,roughness:.05,metalness:.3,transparent:true,opacity:.06,depthWrite:false,side:THREE.DoubleSide});
+const RF_K=.056,rz=px=>-23+(px-20)*RF_K,ry=py=>1.4-(py-600)*RF_K;
+const RF_SCOPE=new THREE.MeshStandardMaterial({color:0x141518,roughness:.38,metalness:.6}),
+      RF_LENS=new THREE.MeshStandardMaterial({color:0x1a2c4a,roughness:.08,metalness:.9,emissive:0x0a1830,emissiveIntensity:.4}),
+      RF_RET=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),m=128;
+        g.fillStyle='rgba(0,0,0,.9)';g.fillRect(0,m-5,78,10);g.fillRect(256-78,m-5,78,10);g.fillRect(m-5,256-78,10,78);
+        g.fillRect(78,m-2,38,4);g.fillRect(140,m-2,38,4);g.fillRect(m-2,140,4,38);
+        g.fillStyle='#ff2a14';g.shadowColor='#ff1a00';g.shadowBlur=8;g.beginPath();g.arc(m,m,5,0,6.283);g.fill();
+        return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,depthTest:false,side:THREE.DoubleSide});})();
+let RIFLE_GEO=null;
+function rifleGeo(){if(RIFLE_GEO)return RIFLE_GEO;
+  const P={dark:[],metal:[],poly:[],neon:[]},O=new THREE.Object3D();
+  const put=(g,k,x,y,z,rx,ry_,rz_)=>{O.position.set(x||0,y||0,z||0);O.rotation.set(rx||0,ry_||0,rz_||0);O.updateMatrix();
+    const n=g.index?g.toNonIndexed():g;n.applyMatrix4(O.matrix);P[k].push(n);};
+  const shp=(pts,S)=>{S=S||new THREE.Shape();pts.forEach(([a,b],i)=>i?S.lineTo(rz(a),ry(b)):S.moveTo(rz(a),ry(b)));S.closePath();return S;};
+  const side=(pts,w,k,holes,bev,x)=>{bev=bev===undefined?.12:bev;const S=shp(pts);(holes||[]).forEach(h=>S.holes.push(shp(h,new THREE.Path())));
+    const g=new THREE.ExtrudeGeometry(S,{depth:Math.max(.05,w-2*bev),bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev*.8,bevelSegments:1,curveSegments:6});
+    put(g,k,(x||0)+w/2-bev,0,0,0,-Math.PI/2);};
+  const box=(w,h,d,x,y,z,k,rx)=>put(new THREE.BoxGeometry(w,h,d),k,x,y,z,rx);
+  const cylZ=(r,a,b,y,k,n)=>put(new THREE.CylinderGeometry(r,r,(b-a)*RF_K,n||16),k,0,y,(rz(a)+rz(b))/2,Math.PI/2);
+  const cylX=(r,len,x,y,z,k,n)=>put(new THREE.CylinderGeometry(r,r,len,n||12),k,x,y,z,0,0,Math.PI/2);
+  const lathe=(prof,y,k,n)=>put(new THREE.LatheGeometry(prof.map(([r,px])=>new THREE.Vector2(r,rz(px))),n||20),k,0,y,0,Math.PI/2);
+  side([[22,588],[360,580],[382,594],[382,640],[352,662],[300,700],[160,742],[48,770],[22,768]],4.2,'poly',[[[98,642],[255,650],[108,728]]]);
+  side([[18,586],[50,586],[50,772],[18,770]],4.5,'dark');
+  box(.12,.32,14,2.12,ry(600),rz(215),'neon');box(.12,.32,14,-2.12,ry(600),rz(215),'neon');
+  cylZ(1.45,360,445,ry(607),'metal');cylZ(1.75,438,452,ry(607),'dark',8);
+  side([[440,566],[830,566],[830,626],[700,629],[440,633]],3,'metal');
+  side([[425,566],[478,566],[478,586],[425,586]],4.2,'dark');
+  box(.8,2.4,2.8,-1.7,ry(590),rz(615),'metal');box(.2,.8,3.6,-1.55,ry(606),rz(670),'dark');
+  {const S=new THREE.Shape(),a=rz(450),b=rz(1442),y0=ry(566),t=ry(556);S.moveTo(a,y0);for(let z=a;z<b-1;z+=1){S.lineTo(z,t);S.lineTo(z+.55,t);S.lineTo(z+.55,t-.3);S.lineTo(z+1,t-.3);}
+   S.lineTo(b,t);S.lineTo(b,y0);S.closePath();put(new THREE.ExtrudeGeometry(S,{depth:2.2,bevelEnabled:false}),'dark',1.1,0,0,0,-Math.PI/2);}
+  side([[425,626],[822,626],[816,700],[802,720],[650,720],[640,702],[590,705],[560,690],[505,690],[470,668],[430,650]],3,'metal');
+  side([[648,690],[818,690],[812,722],[652,722]],3.6,'metal');
+  cylX(.38,3.4,0,ry(642),rz(452),'dark');cylX(.38,3.4,0,ry(640),rz(792),'dark');
+  box(.3,.6,2,1.65,ry(690),rz(545),'dark',.4);box(.3,1.6,.9,1.6,ry(690),rz(655),'dark');
+  side([[560,700],[572,778],[665,772],[665,718],[650,718],[650,758],[588,763],[578,700]],1.4,'dark',null,.06);
+  side([[595,705],[604,705],[611,735],[603,753],[598,741],[600,724]],.6,'dark',null,0);
+  side([[482,690],[575,722],[570,762],[520,900],[470,906],[418,882],[462,770],[470,705]],3,'poly');
+  side([[662,718],[805,718],[818,800],[838,900],[862,1026],[742,1042],[712,930],[684,820]],2.5,'poly');
+  side([[734,1030],[866,1020],[870,1044],[738,1054]],2.9,'dark');
+  for(let i=0;i<4;i++){const px=720+i*24;box(.1,.25,1.4,1.28,ry(780+i*55),rz(px+10+i*12),'dark');box(.1,.25,1.4,-1.28,ry(780+i*55),rz(px+10+i*12),'dark');}
+  side([[820,560],[1452,560],[1458,575],[1458,650],[1442,662],[830,657],[820,632]],4.6,'dark',
+    [[[868,590],[992,590],[992,604],[868,604]],[[872,622],[1002,622],[1002,634],[872,634]],
+     [[1325,590],[1425,590],[1425,604],[1325,604]],[[1325,622],[1425,622],[1425,634],[1325,634]]]);
+  {const S=new THREE.Shape(),N=36;for(let i=0;i<=2*N;i++){const a=i/(2*N)*Math.PI*2,r=i%2?2.55:2.75;i?S.lineTo(Math.cos(a)*r,Math.sin(a)*r):S.moveTo(r,0);}
+   put(new THREE.ExtrudeGeometry(S,{depth:(1300-1020)*RF_K,bevelEnabled:false,curveSegments:2}),'poly',0,ry(612),rz(1020));}
+  box(.12,.32,8,2.35,ry(612),rz(1375),'neon');box(.12,.32,8,-2.35,ry(612),rz(1375),'neon');
+  box(.12,.32,6,2.35,ry(612),rz(945),'neon');box(.12,.32,6,-2.35,ry(612),rz(945),'neon');
+  cylZ(.9,840,1482,ry(600),'dark',14);
+  lathe([[0,1478],[1.25,1478],[1.35,1484],[1.35,1492],[1.2,1495],[1.35,1498],[1.35,1506],[1.2,1509],[1.35,1512],[1.35,1520],[1.2,1523],
+         [1.35,1526],[1.35,1540],[1.1,1546],[1.1,1555],[.6,1556],[.6,1550],[0,1550]],ry(600),'metal',18);
+  side([[800,558],[866,558],[860,540],[830,496],[815,490],[812,510],[800,540]],2.2,'dark');
+  side([[1365,560],[1442,560],[1442,548],[1426,520],[1410,485],[1395,480],[1395,500],[1380,535],[1365,548]],2,'dark');
+  const mk=(k,mat)=>{const L=P[k],n=L.reduce((s,g)=>s+g.attributes.position.count,0),pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;
+    for(const g of L){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);o+=g.attributes.position.count;}
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+    G.computeBoundingSphere();return G;};
+  return RIFLE_GEO={dark:mk('dark'),metal:mk('metal'),poly:mk('poly'),neon:mk('neon')};}
+function buildScope(){const s=new THREE.Group(),Y=ry(450);
+  const add=(g,m,x,y,z,rx,ry_,rz_)=>{const k=new THREE.Mesh(g,m);k.position.set(x||0,y||0,z||0);k.rotation.set(rx||0,ry_||0,rz_||0);s.add(k);return k;};
+  const prof=[[0,398],[2.3,398],[2.42,408],[2.42,466],[2.1,476],[2.15,482],[2.15,520],[1.5,532],[1.45,560],[1.45,820],[1.6,830],[2.3,864],[2.38,916],[2.15,921],[0,921]];
+  add(new THREE.LatheGeometry(prof.map(([r,px])=>new THREE.Vector2(r,rz(px))),28),RF_SCOPE,0,Y,0,Math.PI/2);
+  for(let px=486;px<518;px+=6)add(new THREE.TorusGeometry(2.17,.08,4,24),RF_SCOPE,0,Y,rz(px));
+  add(new THREE.CircleGeometry(2.0,24),RF_LENS,0,Y,rz(921)+.02);add(new THREE.CircleGeometry(2.1,24),RF_LENS,0,Y,rz(398)-.02,0,Math.PI);
+  add(new THREE.BoxGeometry(3.4,3.2,(705-605)*RF_K),RF_SCOPE,0,Y,rz(655));
+  add(new THREE.CylinderGeometry(1.25,1.25,3.2,20),RF_SCOPE,0,Y+2.9,rz(690));add(new THREE.CylinderGeometry(1.35,1.35,1.3,20),RF_SCOPE,0,Y+4.0,rz(690));
+  add(new THREE.CylinderGeometry(1.9,1.9,1.4,24),RF_SCOPE,-2.2,Y-.2,rz(650),0,0,Math.PI/2);
+  add(new THREE.CylinderGeometry(1.2,1.2,2.6,20),RF_SCOPE,2.4,Y,rz(690),0,0,Math.PI/2);
+  for(const px of [602,738]){add(new THREE.CylinderGeometry(1.9,1.9,1.7,20),GUN_DARK,0,Y,rz(px),Math.PI/2);
+    add(new THREE.BoxGeometry(2.4,Y-1.9-ry(556),1.7),GUN_DARK,0,(Y-1.9+ry(556))/2,rz(px));
+    add(new THREE.CylinderGeometry(.45,.45,.5,10),GUN_METAL,1.35,ry(530),rz(px),0,0,Math.PI/2);}
+  add(new THREE.BoxGeometry(3,1.1,(760-560)*RF_K),GUN_DARK,0,ry(549),rz(660));
+  const capG=new THREE.CylinderGeometry(2.4,2.4,.35,24);capG.rotateX(Math.PI/2);
+  add(capG,RF_SCOPE,-1.2,Y+4.3,rz(420)).lookAt(-8,Y+6,rz(420)-6);add(capG,RF_SCOPE,-1.2,Y+4.2,rz(896)).lookAt(-8,Y+6,rz(896)+6);
+  return s;}
+let RIFLE3D=null;
+function rifleEnv(){const pm=new THREE.PMREMGenerator(renderer),sc=new THREE.Scene();sc.background=new THREE.Color(0x14161e);
+  const pl=(c,x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);sc.add(m);};
+  pl(0x8a90a0,0,6,0,10,10);pl(0x2a6f80,7,1,0,5,8);pl(0x6a2f60,-7,1,0,5,8);pl(0x40444f,0,1,-7,8,5);
+  const t=pm.fromScene(sc,.04).texture;pm.dispose();return t;}
+async function loadRifle3D(){const base='assets/gun/web/';
+  const [j,bin]=await Promise.all([fetch(base+'fusil.json').then(okJson),fetch(base+'fusil.bin').then(okBin)]);
+  const tl=new THREE.TextureLoader(),tx=f=>{const t=tl.load(base+f);t.flipY=false;t.anisotropy=4;return t;},env=rifleEnv(),mats={vitre:GUN_GLASS};
+  for(const k in j.materials){const m=j.materials[k],orm=tx(m.ormMap);
+    mats[k]=new THREE.MeshStandardMaterial({map:tx(m.map),normalMap:tx(m.normalMap),roughnessMap:orm,metalnessMap:orm,aoMap:orm,
+      roughness:m.roughness,metalness:m.metalness,envMap:env,envMapIntensity:.45,side:THREE.DoubleSide,
+      color:k==='set1'?0x9a9a9a:0xffffff});}
+  const F=(o,n)=>new Float32Array(bin,o.offset,o.length);
+  const parts=j.parts.map(p=>{const g=new THREE.BufferGeometry(),uv=new THREE.BufferAttribute(F(p.uv),2);
+    g.setAttribute('position',new THREE.BufferAttribute(F(p.position),3));g.setAttribute('normal',new THREE.BufferAttribute(F(p.normal),3));
+    g.setAttribute('uv',uv);g.setAttribute('uv2',uv);
+    g.setIndex(new THREE.BufferAttribute(p.index.type==='u32'?new Uint32Array(bin,p.index.offset,p.index.length):new Uint16Array(bin,p.index.offset,p.index.length),1));
+    g.computeBoundingSphere();return{fam:p.famille,geo:g,mat:mats[p.materiau]};});
+  RIFLE3D={parts,muzzle:j.bouche,sight:j.viseur};}
+function buildRifle(gunMat,light){
+  if(light&&RIFLE3D){const gun=new THREE.Group(),scope=new THREE.Group();gun.add(scope);
+    for(const p of RIFLE3D.parts){const m=new THREE.Mesh(p.geo,p.mat);(p.fam==='loupe'?scope:gun).add(m);}
+    const muzzle=new THREE.Object3D();muzzle.position.fromArray(RIFLE3D.muzzle);gun.add(muzzle);
+    const Y=RIFLE3D.sight[1],eye=new THREE.Object3D();eye.position.set(0,Y,-26);gun.add(eye);
+    const ret=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),HOLO_RET);ret.position.set(0,Y,RIFLE3D.sight[2]+.3);ret.rotation.y=Math.PI;ret.visible=false;ret.renderOrder=5;gun.add(ret);
+    return{gun,muzzle,eye,scope,ret};}
+  const G=rifleGeo(),gun=new THREE.Group();
+  for(const [k,m] of [['dark',GUN_DARK],['metal',GUN_METAL],['poly',GUN_POLY],['neon',gunMat]])gun.add(new THREE.Mesh(G[k],m));
+  const muzzle=new THREE.Object3D();muzzle.position.set(0,ry(600),rz(1556));gun.add(muzzle);
+  const eye=new THREE.Object3D();eye.position.set(0,ry(450),-28.5);gun.add(eye);
+  let scope=null,ret=null;
+  if(light){scope=buildScope();gun.add(scope);
+    ret=new THREE.Mesh(new THREE.PlaneGeometry(9,9),RF_RET);ret.position.set(0,ry(450),rz(905));ret.rotation.y=Math.PI;ret.visible=false;ret.renderOrder=5;gun.add(ret);}
+  return{gun,muzzle,eye,scope,ret};}
 async function loadSoldat(){
+  try{await loadRifle3D();}catch(e){console.warn('Fusil détaillé non chargé (fusil léger utilisé) :',e);}
   const anims=await fetch('assets/soldat/web/anims.json').then(okJson);
   ANIM_INFO=anims._infos||{};CLIPS=buildClips(anims);
   const M=await fetchModel('assets/soldat/web/','soldat');
@@ -567,7 +633,7 @@ function dirPick(set,key,ang,k,out){
   const cur=L.find(e=>e[0]===st.cur[key]);if(cur&&Math.abs(angDiff(ang,cur[1]))<bd+12)best=cur;
   st.cur[key]=best[0];out[best[0]]=(out[best[0]]||0)+k;
 }
-const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,[['AimWalk',0]]))DIR_OF[n]=d;
+const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,[['AimWalk',0],['Walk',0]]))DIR_OF[n]=d;
 const QY=new THREE.Quaternion(),VY=new THREE.Vector3(),QP=new THREE.Quaternion();
 function rotRootY(bone,a){if(!bone)return;QP.identity();for(let o=bone.parent;o&&o!==SOLDAT.root;o=o.parent)QP.premultiply(o.quaternion);
   VY.set(0,1,0).applyQuaternion(QP.invert());bone.quaternion.premultiply(QY.setFromAxisAngle(VY,a));}
@@ -600,6 +666,10 @@ const gunReady=p=>!p.soldat||!SOLDAT.ready||((SOLDAT.st.aimW||0)>.8&&(SOLDAT.st.
 function poseRig(rig,p,dt){withRig(rig,()=>{
   if(rig.clean){for(const c of rig.clean)c[0].quaternion.copy(c[1]);rig.hipsPos&&rig.bone.Hips.position.copy(rig.hipsPos);}
   rig.mixer.update(dt);
+  {const o=rig.st.one,inf=o&&ANIM_INFO[o.n];let lift=0;
+   if(inf&&inf.sol&&rig.actions[o.n]){const L=inf.sol,a=rig.actions[o.n],f=clamp(a.time/(inf.duree||a.getClip().duration),0,1)*(L.length-1),i=Math.floor(f),i2=Math.min(i+1,L.length-1);
+     lift=L[i]+(L[i2]-L[i])*(f-i);}
+   rig.holder.position.y=-.9+lift*.01;}
   if(!rig.clean){rig.clean=Object.values(rig.bone).map(b=>[b,new THREE.Quaternion()]);rig.hipsPos=rig.bone.Hips?new THREE.Vector3():null;}
   for(const c of rig.clean)c[1].copy(c[0].quaternion);if(rig.hipsPos)rig.hipsPos.copy(rig.bone.Hips.position);
   if(p&&p.soldat&&p.alive){applyTwist();applyAim(p);applyRecoil(p);leftHandIK();if(!rig.actions.Crouch)crouchPose(p.crouchK);footsteps(rig,p,dt);}});}
@@ -685,6 +755,7 @@ function animSoldat(p,dt,mx,mf,firing){
     const ckm=A.CrouchFL?ck:0;
     const D={};if(mv>0){dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm),D);
     if(D.Run&&A.AimWalk){const a=p.aimK;D.AimWalk=D.Run*a;D.Run*=1-a;}
+    if(D.Run&&A.Walk){const t=clamp((speed-1.3)/1.7,0,1);D.Walk=D.Run*(1-t);D.Run*=t;}
     dirPick(SET_ACCROUPI,'accroupi',ang,move*ckm,D);}
     for(const n in DIR_OF)if(!(n in D)&&(st.w[n]||0)>.001)D[n]=0;
     for(const n in D)T[n]=(T[n]||0)+D[n];
@@ -1253,13 +1324,7 @@ function updateGrenades(dt){
     if(g.fuse<=0){world.remove(g.m);grens.splice(i,1);blast(g.x,g.z,g.p,5.5,4,!!(g.p&&g.p.ai));}
   }
 }
-function bounceP(p,nx,nz,speed){
-  if(speed<4||p.bcd>0)return;
-  const f=Math.max(16,speed*1.2);
-  if(nx)p.kx=nx*f;if(nz)p.kz=nz*f;
-  p.sq=1;p.bcd=.3;sfx.bump();rumble(p.src,.35,.25,90);
-  explode(p.x+(nx?-nx*.9:0),p.z+(nz?-nz*.9:0),0x9d8bff,6);
-}
+function bounceP(p){p.dashT=0;p.dvx=0;p.dvz=0;}
 function eshot(x,z,a,spd,col,y){
   y=y||1;const m=new THREE.Mesh(G.eb,MB(col||0xff7a2e));m.position.set(x,y,z);world.add(m);
   eb.push({m,x,y,z,vx:Math.cos(a)*spd,vz:Math.sin(a)*spd,life:4});
@@ -1418,11 +1483,11 @@ function updatePlayers(inp,dt){
     if(p.dashT>0){p.dashT-=dt;vx=p.dvx;vz=p.dvz;trail(p);}
     vx+=p.kx;vz+=p.kz;const kd=Math.exp(-dt*6);p.kx*=kd;p.kz*=kd;p.bcd-=dt;
     let nx=p.x+(p.vaultT>0?0:vx*dt),nz=p.z+(p.vaultT>0?0:vz*dt);
-    if(Math.abs(nx)>HX-1){const sg=Math.sign(nx);nx=sg*(HX-1);bounceP(p,-sg,0,Math.abs(vx));if(p.dashT>0)p.dvx=-p.dvx;}
-    if(Math.abs(nz)>HZ-1){const sg=Math.sign(nz);nz=sg*(HZ-1);bounceP(p,0,-sg,Math.abs(vz));if(p.dashT>0)p.dvz=-p.dvz;}
+    if(Math.abs(nx)>HX-1){const sg=Math.sign(nx);nx=sg*(HX-1);if(p.dashT>0)bounceP(p);}
+    if(Math.abs(nz)>HZ-1){const sg=Math.sign(nz);nz=sg*(HZ-1);if(p.dashT>0)bounceP(p);}
     p.mvSpd=dt>0?Math.hypot(nx-p.x,nz-p.z)/dt:0;p.x=nx;p.z=nz;
     const wh=p.vaultT>0?null:pushOut(p,.6);
-    if(wh&&p.dashT>0){p.dashT=0;bounceP(p,wh[0],wh[1],30);}
+    if(wh&&p.dashT>0)bounceP(p);
     const firing=i.fire&&p.vaultT<=0;
     if(firing)p.exposedT=.5;
     p.crouchK+=((p.crouch?(p.exposedT>0?.3:1):0)-p.crouchK)*Math.min(1,dt*5);
@@ -1709,8 +1774,8 @@ function updateEnemies(dt){
       if(o===e)continue;const sx=e.x-o.x,sz=e.z-o.z,rr=e.d.r+o.d.r,sd=sx*sx+sz*sz;
       if(sd<rr*rr&&sd>1e-4){const q=Math.sqrt(sd),f=(rr-q)*.5/q;e.x+=sx*f;e.z+=sz*f;}
     }
-    if(Math.abs(e.x)>HX-1){const sg=Math.sign(e.x);e.x=sg*(HX-1);e.vx=-sg*Math.max(6,Math.abs(e.vx)*1.4);e.pop=Math.max(e.pop,.6);}
-    if(Math.abs(e.z)>HZ-1){const sg=Math.sign(e.z);e.z=sg*(HZ-1);e.vz=-sg*Math.max(6,Math.abs(e.vz)*1.4);e.pop=Math.max(e.pop,.6);}
+    if(Math.abs(e.x)>HX-1){e.x=Math.sign(e.x)*(HX-1);e.vx=0;}
+    if(Math.abs(e.z)>HZ-1){e.z=Math.sign(e.z)*(HZ-1);e.vz=0;}
     const wh=pushOut(e,e.d.human?.6:Math.min(.95,e.d.r*.9));
     if(wh){const vn=e.vx*wh[0]+e.vz*wh[1];if(vn<0){e.vx-=wh[0]*vn;e.vz-=wh[1]*vn;}}
     e.pop=Math.max(0,e.pop-dt*4);
@@ -1913,6 +1978,7 @@ function updateCam(dt){
     if(((PRIG.st.aimW||0)>.9&&!(p.reloadT>0))||!p.eyeL){PRIG.eye.getWorldPosition(EYE);world.worldToLocal(EYE);const ox=EYE.x-p.x,oz=EYE.z-p.z;p.eyeL=[ox*c+oz*s,EYE.y,-ox*s+oz*c];}
     else{const [f,y,r]=p.eyeL;EYE.set(p.x+f*c-r*s,y,p.z+f*s+r*c);}
     const k=ads*ads*(3-2*ads);px+=(EYE.x-px)*k;py+=(EYE.y-py)*k;pz+=(EYE.z-pz)*k;}
+  if(PRIG&&PRIG.scope){const v=ads<.55;PRIG.scope.visible=v;PRIG.ret.visible=!v;}
   if(PRIG){const M=cutMats(PRIG);if(PRIG.mesh.material!==M)PRIG.mesh.material=M;PRIG.cutU.value=p.soldat?.42+1.1*ads:0;}
   ADSV.style.opacity=(ads*.9).toFixed(2);
   if(PRIG&&PRIG.lights){PRIG.lights[0].intensity=1.1*(1-.85*ads);PRIG.lights[1].intensity=1.4*(1-.9*ads);}
