@@ -97,7 +97,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
 </style>
 <section id="title" class="screen">
   <h1>NEON <b>SIEGE</b></h1>
-  <p class="tag">Prototype vue à la 3e personne · solo</p>
+  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · tir en marchant</b></p>
   <div class="slots" style="grid-template-columns:minmax(0,280px)">
     <div class="slot" id="s1"><b>J1</b><span id="s1t">Appuie sur A</span></div>
     <div class="slot" id="s2" hidden><b>J2</b><span id="s2t">—</span></div>
@@ -444,7 +444,7 @@ function modelMats(M,tint){const k=tint==null?0xffffff:tint;
 function buildClips(anims){
   const L=[],add=(name,c)=>{c.name=name;c.uuid=THREE.MathUtils.generateUUID();L.push([name,c]);};
   for(const n in anims)if(n!=='_infos')add(n,THREE.AnimationClip.parse(anims[n]));
-  for(const n of ['CrouchFL','CrouchFR','AimWalk'])if(anims[n])add(n+'Rev',THREE.AnimationClip.parse(anims[n]));
+  for(const n of ['CrouchFL','CrouchFR','AimWalk','FireWalk'])if(anims[n])add(n+'Rev',THREE.AnimationClip.parse(anims[n]));
   const UPPER=/Spine|Neck|Head|Shoulder|Arm|Hand/;
   for(const [src,name] of [['Fire','FireUp'],['Aim','AimUp'],['Throw','ThrowUp'],['Reload','ReloadUp'],['ReloadWalk','ReloadWalkUp']])if(anims[src]){
     const c=THREE.AnimationClip.parse(anims[src]);c.tracks=c.tracks.filter(t=>UPPER.test(t.name));add(name,c);}
@@ -629,6 +629,8 @@ function attachSoldat(p){
 }
 const SET_DEBOUT=[['Run',0],['Right',90],['BackR',135],['BackL',-135],['Left',-90]];
 const SET_MARCHE=[['AimWalk',0],['Right',90],['AimWalkRev',180],['Left',-90]];
+const SET_TIR=[['FireWalk',0],['Right',90],['FireWalkRev',180],['Left',270]];
+const fireWalk=s=>s<.6?.9:s>.8?2.2:.9+(s-.6)/.2*1.3;
 const SET_ACCROUPI=[['CrouchFR',45],['CrouchFLRev',135],['CrouchFRRev',-135],['CrouchFL',-45]];
 const angDiff=(a,b)=>((a-b+540)%360)-180;
 function dirPick(set,key,ang,k,out){
@@ -637,7 +639,10 @@ function dirPick(set,key,ang,k,out){
   const cur=L.find(e=>e[0]===st.cur[key]);if(cur&&Math.abs(angDiff(ang,cur[1]))<bd+12)best=cur;
   st.cur[key]=best[0];out[best[0]]=(out[best[0]]||0)+k;
 }
-const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,SET_MARCHE))DIR_OF[n]=d;
+function dirBlend(set,ang,k,out){const L=set.filter(([n])=>SOLDAT.actions[n]);if(!L.length||k<=0)return;
+  for(let i=0;i<L.length;i++){const a=L[i],b=L[(i+1)%L.length],span=((b[1]-a[1])%360+360)%360||360,t=((ang-a[1])%360+360)%360;
+    if(t<=span){const u=t/span;out[a[0]]=(out[a[0]]||0)+k*(1-u);out[b[0]]=(out[b[0]]||0)+k*u;return;}}}
+const DIR_OF={};for(const [n,d] of SET_DEBOUT.concat(SET_ACCROUPI,SET_MARCHE,SET_TIR))DIR_OF[n]=d;
 const QY=new THREE.Quaternion(),VY=new THREE.Vector3(),QP=new THREE.Quaternion();
 function rotRootY(bone,a){if(!bone)return;QP.identity();for(let o=bone.parent;o&&o!==SOLDAT.root;o=o.parent)QP.premultiply(o.quaternion);
   VY.set(0,1,0).applyQuaternion(QP.invert());bone.quaternion.premultiply(QY.setFromAxisAngle(VY,a));}
@@ -759,7 +764,9 @@ function animSoldat(p,dt,mx,mf,firing){
     const ckm=A.CrouchFL?ck:0;
     const D={};if(mv>0){
     const wk=A.AimWalk?1-clamp((speed-2.4)/.9,0,1):0;
-    dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm)*(1-wk),D);if(wk>0)dirPick(SET_MARCHE,'marche',ang,move*(1-ckm)*wk,D);
+    const fw=A.FireWalk?st.fireK:0;
+    dirPick(SET_DEBOUT,'debout',ang,move*(1-ckm)*(1-wk)*(1-fw),D);if(wk>0)dirPick(SET_MARCHE,'marche',ang,move*(1-ckm)*wk*(1-fw),D);
+    if(fw>0)dirBlend(SET_TIR,ang,move*(1-ckm)*fw,D);
     if(D.Run&&A.AimWalk){const a=p.aimK;D.AimWalk=(D.AimWalk||0)+D.Run*a;D.Run*=1-a;}
     dirPick(SET_ACCROUPI,'accroupi',ang,move*ckm,D);}
     for(const n in DIR_OF)if(!(n in D)&&(st.w[n]||0)>.001)D[n]=0;
@@ -787,7 +794,7 @@ function animSoldat(p,dt,mx,mf,firing){
   if(st.thr&&A.ThrowUp){st.thr.el+=dt;const th=st.thr,u=Math.min(1,th.el/th.dur);A.ThrowUp.time=th.t0+(th.t1-th.t0)*u;T.ThrowUp=10*up;
     if(!th.done&&A.ThrowUp.time>=th.rel){th.done=true;th.release();}if(u>=1)st.thr=null;}
   const thr=st.thr?1:0;
-  if(A.FireUp){st.fireT=(st.fireT+dt)%A.FireUp.getClip().duration;A.FireUp.time=st.fireT;T.FireUp=8*st.fireK*up*(1-thr)*(p.reloadT>0?0:1);}
+  if(A.FireUp){st.fireT=(st.fireT+dt)%A.FireUp.getClip().duration;A.FireUp.time=st.fireT;T.FireUp=8*st.fireK*up*(1-thr)*(p.reloadT>0?0:1)*(1-clamp((T.FireWalk||0)+(T.FireWalkRev||0),0,1));}
   if(A.AimUp){A.AimUp.time=A.Aim?A.Aim.time:0;T.AimUp=8*p.aimK*(1-st.fireK)*up*(1-thr)*(mv>0||ck>.05?1:0)*(p.reloadT>0?0:1);}
   const rl=p.reloadT>0&&p.reloadDur?1-p.reloadT/p.reloadDur:-1;
   if(rl>=0){const wW=A.ReloadWalkUp?mv:0;
@@ -1489,7 +1496,8 @@ function updatePlayers(inp,dt){
     const sm=Math.hypot(stickX,stickF),FULL=run*sm;let spd=FULL;
     if(!p.crouch&&sm>.01){const W=(1.9+.4*Math.min(1,sm/.6))*(1+.25*Math.abs(stickX)/sm);
       spd=sm<.6?W:sm<.7?W+(Math.max(W,FULL*.5)-W)*(sm-.6)/.1:Math.max(W,FULL*(.5+.5*(sm-.7)/.3));
-      if(p.aimK>0)spd=Math.min(spd,2.5+(1-p.aimK)*10);}
+      if(p.aimK>0)spd=Math.min(spd,2.5+(1-p.aimK)*10);
+      if(i.fire&&SOLDAT.actions&&SOLDAT.actions.FireWalk)spd=Math.min(spd,fireWalk(Math.abs(stickX)/sm));}
     let vx=sm>.01?i.mx/sm*spd*ctl:0,vz=sm>.01?i.mz/sm*spd*ctl:0;
     if(p.dashT>0){p.dashT-=dt;vx=p.dvx;vz=p.dvz;trail(p);}
     vx+=p.kx;vz+=p.kz;const kd=Math.exp(-dt*6);p.kx*=kd;p.kz*=kd;p.bcd-=dt;
@@ -1724,7 +1732,7 @@ function updateSoldier(e,dt){
   else{
     if(e.dashT>0){e.dashT-=dt;vx=e.dvx;vz=e.dvz;}
     else if(wx||wz){const cf=Math.cos(e.ang),sf=Math.sin(e.ang),f=wx*cf+wz*sf,sd=-wx*sf+wz*cf,F=f>=0?6.5:4.3,S=4.6;
-      let sp=1/Math.sqrt((sd/S)**2+(f/F)**2)*run*e.pers.speed;sp*=(e.crouch?.45:1)*(1-.55*e.aimK);vx=wx*sp;vz=wz*sp;}
+      let sp=1/Math.sqrt((sd/S)**2+(f/F)**2)*run*e.pers.speed;sp*=(e.crouch?.45:1)*(1-.55*e.aimK);if(wantFire&&!e.crouch&&e.rig&&e.rig.actions.FireWalk)sp=Math.min(sp,fireWalk(Math.abs(sd)/(Math.hypot(sd,f)||1)));vx=wx*sp;vz=wz*sp;}
     const k=Math.min(1,dt*(e.dashT>0?20:7));e.vx+=(vx-e.vx)*k;e.vz+=(vz-e.vz)*k;
     e.x+=e.vx*dt;e.z+=e.vz*dt;
     for(const o of enemies){if(o===e)continue;const sx=e.x-o.x,sz=e.z-o.z,sd=sx*sx+sz*sz;if(sd<.81&&sd>1e-4){const q=Math.sqrt(sd),f=(.9-q)*.5/q;e.x+=sx*f;e.z+=sz*f;}}
