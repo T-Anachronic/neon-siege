@@ -97,7 +97,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
 </style>
 <section id="title" class="screen">
   <h1>NEON <b>SIEGE</b></h1>
-  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · loupe sans dédoublement</b></p>
+  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · fusil droit des 2 côtés</b></p>
   <div class="slots" style="grid-template-columns:minmax(0,280px)">
     <div class="slot" id="s1"><b>J1</b><span id="s1t">Appuie sur A</span></div>
     <div class="slot" id="s2" hidden><b>J2</b><span id="s2t">—</span></div>
@@ -1214,6 +1214,7 @@ function hitMarker(kill){hitT=kill?.22:.1;const el=$('cross');el.classList.toggl
 function ejectShell(p,W){if(!W.shell||fx.length>440)return;const mz=muzzle(p);if(!mz)return;
   const sd=p.side||1,fx_=Math.cos(p.ang),fz=Math.sin(p.ang),rx=-fz*sd,rz=fx_*sd,m=new THREE.Mesh(G.shell,MS(W.shell));
   m.position.set(mz.x-fx_*.45,mz.y+.05,mz.z-fz*.45);m.rotation.y=-p.ang;
+  if(p.soldat&&(p.aimK||0)>.5)m.layers.set(2);
   addFx({k:'shell',m,vx:rx*(2+Math.random()*1.5)-fx_*.6,vy:2.5+Math.random()*1.5,vz:rz*(2+Math.random()*1.5)-fz*.6,life:1.4,spin:(Math.random()-.5)*40});}
 function recoil(p,W){
   const ak=1-.45*(p.aimK||0);
@@ -1297,6 +1298,7 @@ function shoot(p,a,W){
 const MZ=new THREE.Vector3();
 function muzzle(p){
   if(!p.soldat||!SOLDAT.muzzle)return null;
+  if(PRIG&&PRIG.mzA&&(p.aimK||0)>.9)return MZ.copy(PRIG.mzA);
   p.g.updateMatrixWorld(true);
   SOLDAT.muzzle.getWorldPosition(MZ);return world.worldToLocal(MZ);
 }
@@ -2016,7 +2018,7 @@ function updateCam(dt){
   camera.lookAt(toW(camPos.x+dx_*30,camPos.y+dy_*30,camPos.z+dz_*30));
   if(p.soldat)castAim(p,camPos,dx_,dy_,dz_);
   if(ads>0&&PRIG&&PRIG.gun&&PRIG.eye)alignGun(ads*ads*(3-2*ads));
-  else GUN_CUT.constant=1e6;
+  else{GUN_CUT.constant=1e6;if(PRIG)PRIG.mzA=null;}
   updateCrosshair(p);
 }
 const LENS_MASK=new THREE.MeshBasicMaterial({colorWrite:false});
@@ -2026,7 +2028,11 @@ const SCOPE_MAT=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
     'float k=max(smoothstep(.05,.0,abs(r-.24)),smoothstep(.035,.0,r));'+
     'float e=.55*smoothstep(.7,1.,r);'+
     'gl_FragColor=k>.01?vec4(1.,.13,.13,k):vec4(0.,0.,0.,e);}'});
+const THIN=[G.tracer,G.tracerHalo,G.spark].map(g=>({g,o:g.attributes.position.array.slice()}));
+function thinTracers(k){for(const t of THIN){const P=t.g.attributes.position.array;for(let i=0;i<P.length;i+=3){P[i]=t.o[i];P[i+1]=t.o[i+1]*k;P[i+2]=t.o[i+2]*k;}t.g.attributes.position.needsUpdate=true;}}
+let thinOn=false;
 function renderScene(){
+  if(SCOPE.on!==thinOn){thinOn=SCOPE.on;thinTracers(thinOn?1/SCOPE.mag:1);}
   if(!SCOPE.on){renderer.render(scene,camera);return;}
   const f=camera.fov,ac=renderer.autoClear,sm=renderer.shadowMap.autoUpdate;
   camera.fov=f/SCOPE.mag;camera.updateProjectionMatrix();camera.layers.disable(1);renderer.render(scene,camera);
@@ -2036,15 +2042,17 @@ function renderScene(){
   renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.clearDepth();renderer.render(scene,camera);
   scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=sm;camera.layers.enable(0);}
 const AG_Q=new THREE.Quaternion(),AG_P=new THREE.Vector3(),AG_S=new THREE.Vector3(),AG_E=new THREE.Vector3(),AG_Q2=new THREE.Quaternion(),AG_PI=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+const AG_P0=new THREE.Vector3(),AG_S2=new THREE.Vector3(),AG_M=new THREE.Matrix4(),AG_IM=new THREE.Matrix4();
 function alignGun(k){const g=PRIG.gun,par=g.parent;if(!par)return;
-  camera.updateMatrixWorld(true);par.updateMatrixWorld(true);g.updateMatrixWorld(true);
-  g.getWorldScale(AG_S);AG_Q.copy(camera.quaternion).multiply(AG_PI);
+  camera.updateMatrixWorld(true);par.updateWorldMatrix(true,false);g.updateMatrixWorld(true);
+  g.matrixWorld.decompose(AG_P0,AG_Q2,AG_S);AG_Q.copy(camera.quaternion).multiply(AG_PI);
   AG_E.copy(PRIG.eye.position).multiply(AG_S).applyQuaternion(AG_Q);AG_P.copy(camera.position).sub(AG_E);
-  g.getWorldQuaternion(AG_Q2);AG_Q2.slerp(AG_Q,k);g.getWorldPosition(AG_E);AG_E.lerp(AG_P,k);
-  par.worldToLocal(AG_E);g.position.copy(AG_E);
-  par.getWorldQuaternion(AG_Q);g.quaternion.copy(AG_Q.invert().multiply(AG_Q2));g.updateMatrixWorld(true);
+  AG_Q2.slerp(AG_Q,k);AG_P0.lerp(AG_P,k);AG_M.compose(AG_P0,AG_Q2,AG_S);
+  AG_M.premultiply(AG_IM.copy(par.matrixWorld).invert());AG_M.decompose(g.position,g.quaternion,AG_S2);g.updateMatrixWorld(true);
   AG_E.set(0,0,-1).applyQuaternion(camera.quaternion);GUN_CUT.normal.copy(AG_E);
-  GUN_CUT.constant=k>.5?-AG_E.dot(camera.position)-.03:1e6;}
+  GUN_CUT.constant=k>.5?-AG_E.dot(camera.position)-.03:1e6;
+  if(k>.9){PRIG.muzzle.getWorldPosition(MZA);world.worldToLocal(MZA);PRIG.mzA=MZA;}else PRIG.mzA=null;}
+const MZA=new THREE.Vector3();
 const GUN_CUT=new THREE.Plane(new THREE.Vector3(0,0,1),1e6);
 const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig'),LOUPEV=document.getElementById('loupeVig');let camSideK=1;
 function castAim(p,o,dx,dy,dz){
