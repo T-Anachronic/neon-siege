@@ -97,7 +97,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
 </style>
 <section id="title" class="screen">
   <h1>NEON <b>SIEGE</b></h1>
-  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · vraie loupe</b></p>
+  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · loupe sans dédoublement</b></p>
   <div class="slots" style="grid-template-columns:minmax(0,280px)">
     <div class="slot" id="s1"><b>J1</b><span id="s1t">Appuie sur A</span></div>
     <div class="slot" id="s2" hidden><b>J2</b><span id="s2t">—</span></div>
@@ -149,7 +149,7 @@ renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x07060f);
 scene.fog=new THREE.Fog(0x07060f,70,140);
-const camera=new THREE.PerspectiveCamera(70,1,0.1,300);
+const camera=new THREE.PerspectiveCamera(70,1,0.1,300);camera.layers.enable(1);
 function resize(){
   const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   scene.fog.near=25;scene.fog.far=95;
@@ -598,10 +598,12 @@ function buildRifle(gunMat,light){
     const Y=RIFLE3D.sight[1];
     let ro=0;for(const p of RIFLE3D.parts)if(p.fam==='loupe'){const P=p.geo.attributes.position;
       for(let i=0;i<P.count;i++)if(P.getZ(i)<LB.min.z+1.2)ro=Math.max(ro,Math.hypot(P.getX(i),P.getY(i)-Y));}
-    const lens=new THREE.Mesh(new THREE.CircleGeometry(ro*.74,48),SCOPE_MAT);lens.position.set(0,Y,LB.min.z-.05);lens.rotation.y=Math.PI;lens.renderOrder=6;lens.visible=false;scope.add(lens);
+    const lens=new THREE.Group(),lg=new THREE.CircleGeometry(ro*.74,48);lens.position.set(0,Y,LB.min.z-.05);lens.rotation.y=Math.PI;lens.visible=false;scope.add(lens);
+    const lm=new THREE.Mesh(lg,LENS_MASK);lm.renderOrder=-10;lens.add(lm);
+    const lr=new THREE.Mesh(lg,SCOPE_MAT);lr.position.z=.02;lr.renderOrder=6;lens.add(lr);
     const eye=new THREE.Object3D();eye.position.set(0,Y,-16);gun.add(eye);
     const ret=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),HOLO_RET);ret.position.set(0,Y,RIFLE3D.sight[2]+.3);ret.rotation.y=Math.PI;ret.visible=false;ret.renderOrder=5;gun.add(ret);
-    return{gun,muzzle,eye,scope,ret,loupe:{rear:LB.min.z,lens}};}
+    gun.traverse(o=>o.layers.set(1));return{gun,muzzle,eye,scope,ret,loupe:{rear:LB.min.z,lens}};}
   const G=rifleGeo(),gun=new THREE.Group();
   for(const [k,m] of [['dark',GUN_DARK],['metal',GUN_METAL],['poly',GUN_POLY],['neon',gunMat]])gun.add(new THREE.Mesh(G[k],m));
   const muzzle=new THREE.Object3D();muzzle.position.set(0,ry(600),rz(1556));gun.add(muzzle);
@@ -1087,7 +1089,7 @@ function safeSpot(){let best=null,bs=-1e9;
 function placeAt(p,q){p.x=q.x;p.z=q.z;p.lastX=q.x;p.lastZ=q.z;p.g.position.set(q.x,.9,q.z);
   camYaw=Math.abs(q.z)>8?(q.z>0?-Math.PI/2:Math.PI/2):(q.x>0?Math.PI:0);camPitch=.15;
   camPos.set(q.x-Math.cos(camYaw)*3,2.4,q.z-Math.sin(camYaw)*3);if(PRIG)PRIG.st.px=null;}
-function respawn(p){placeAt(p,safeSpot());p.alive=true;p.hp=3;p.inv=2.5;p.rev=0;p.respawnT=0;p.crouch=false;p.crouchK=0;p.deathAnim=null;
+function respawn(p){placeAt(p,safeSpot());p.alive=true;p.aimK=0;p.aiming=false;p.eyeL=null;  p.hp=3;p.inv=2.5;p.rev=0;p.respawnT=0;p.crouch=false;p.crouchK=0;p.deathAnim=null;
   p.reloadT=0;p.eyeL=null;p.ring.scale.set(1,1,1);p.body.material=MS(PCOL[p.i]);p.light.intensity=1.2;sfx.respawn();
   for(const e of enemies)if(e.rig){e.see=false;e.det=0;}
   banner('De retour','Tu réapparais ailleurs · encore '+p.lives+' vie'+(p.lives>1?'s':''),2);}
@@ -1989,7 +1991,7 @@ function updateCam(dt){
     const a=time*.3;camera.position.copy(toW(Math.sin(a)*5,9,HZ-2));camera.lookAt(toW(0,3,HZ-40));camPos.set(Math.sin(a)*5,9,HZ-2);return;
   }
   const fx=Math.cos(camYaw+kickY),fz=Math.sin(camYaw+kickY),rx=-fz,rz=fx;
-  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG?clamp((ak-.15)/.75,0,1):0,mz_=1,fov=(70-10*ak-15*ads)/mz_+kickF;
+  const ak=p.aimK||0,ck=p.crouchK||0,ads=p.soldat&&PRIG&&p.alive?clamp((ak-.15)/.75,0,1):0,  mz_=1,fov=(70-10*ak-15*ads)/mz_+kickF;
   camSideK+=((p.side||1)-camSideK)*Math.min(1,dt*9);
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix();}
   const pit=camPitch-kickP,cp=Math.cos(pit),spt=Math.sin(pit),dist=(p.soldat?3.3:7.5)-(p.soldat?1:1.8)*ak+kickP*5,sh=((p.soldat?.62:1.1)+(p.soldat?.08:-.1)*ak)*camSideK;
@@ -2017,19 +2019,22 @@ function updateCam(dt){
   else GUN_CUT.constant=1e6;
   updateCrosshair(p);
 }
-const SCOPE_RT=new THREE.WebGLRenderTarget(4,4),SCOPE_SZ=new THREE.Vector2();
-const SCOPE_MAT=new THREE.ShaderMaterial({uniforms:{tex:{value:SCOPE_RT.texture},res:{value:new THREE.Vector2(1,1)}},
+const LENS_MASK=new THREE.MeshBasicMaterial({colorWrite:false});
+const SCOPE_MAT=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
   vertexShader:'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform sampler2D tex;uniform vec2 res;varying vec2 vU;void main(){vec3 c=texture2D(tex,gl_FragCoord.xy/res).rgb;'+
-    'float r=length(vU-.5)*2.;c*=1.-.6*smoothstep(.72,1.,r);'+
-    'float k=max(smoothstep(.05,.0,abs(r-.24)),smoothstep(.035,.0,r));c=mix(c,vec3(1.,.13,.13),k);'+
-    'gl_FragColor=vec4(c,1.);}'});
-function scopeRender(){if(!SCOPE.on)return;
-  renderer.getDrawingBufferSize(SCOPE_SZ);if(SCOPE_RT.width!==SCOPE_SZ.x||SCOPE_RT.height!==SCOPE_SZ.y)SCOPE_RT.setSize(SCOPE_SZ.x,SCOPE_SZ.y);
-  SCOPE_MAT.uniforms.res.value.copy(SCOPE_SZ);
-  const f=camera.fov,sm=renderer.shadowMap.autoUpdate;camera.fov=f/SCOPE.mag;camera.updateProjectionMatrix();PRIG.gun.visible=false;
-  renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(SCOPE_RT);renderer.render(scene,camera);renderer.setRenderTarget(null);
-  renderer.shadowMap.autoUpdate=sm;PRIG.gun.visible=true;camera.fov=f;camera.updateProjectionMatrix();}
+  fragmentShader:'varying vec2 vU;void main(){float r=length(vU-.5)*2.;'+
+    'float k=max(smoothstep(.05,.0,abs(r-.24)),smoothstep(.035,.0,r));'+
+    'float e=.55*smoothstep(.7,1.,r);'+
+    'gl_FragColor=k>.01?vec4(1.,.13,.13,k):vec4(0.,0.,0.,e);}'});
+function renderScene(){
+  if(!SCOPE.on){renderer.render(scene,camera);return;}
+  const f=camera.fov,ac=renderer.autoClear,sm=renderer.shadowMap.autoUpdate;
+  camera.fov=f/SCOPE.mag;camera.updateProjectionMatrix();camera.layers.disable(1);renderer.render(scene,camera);
+  scene.traverse(o=>{if(o.isLight)o.layers.enable(1);});
+  camera.fov=f;camera.updateProjectionMatrix();camera.layers.set(1);
+  const bg=scene.background;scene.background=null;
+  renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.clearDepth();renderer.render(scene,camera);
+  scene.background=bg;renderer.autoClear=ac;renderer.shadowMap.autoUpdate=sm;camera.layers.enable(0);}
 const AG_Q=new THREE.Quaternion(),AG_P=new THREE.Vector3(),AG_S=new THREE.Vector3(),AG_E=new THREE.Vector3(),AG_Q2=new THREE.Quaternion(),AG_PI=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
 function alignGun(k){const g=PRIG.gun,par=g.parent;if(!par)return;
   camera.updateMatrixWorld(true);par.updateMatrixWorld(true);g.updateMatrixWorld(true);
@@ -2103,7 +2108,7 @@ function frame(now){
   if(bannerT>0){bannerT-=dt;if(bannerT<=0)$('banner').classList.remove('on');}
   hudT-=dt;if(hudT<=0&&mode!=='title'){hudT=.1;renderHud();}
   if(testOn)renderTest();
-  updateCam(dt);enableShadows();scopeRender();renderer.render(scene,camera);drawRadar();
+  updateCam(dt);enableShadows();renderScene();drawRadar();
 }
 toTitle();
 requestAnimationFrame(frame);
