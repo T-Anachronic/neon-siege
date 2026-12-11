@@ -97,7 +97,7 @@ h2{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0}
 </style>
 <section id="title" class="screen">
   <h1>NEON <b>SIEGE</b></h1>
-  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · tir en marchant</b></p>
+  <p class="tag">Prototype vue à la 3e personne · solo · <b>version 11-12 · visée droite</b></p>
   <div class="slots" style="grid-template-columns:minmax(0,280px)">
     <div class="slot" id="s1"><b>J1</b><span id="s1t">Appuie sur A</span></div>
     <div class="slot" id="s2" hidden><b>J2</b><span id="s2t">—</span></div>
@@ -144,7 +144,7 @@ let camYaw=-Math.PI/2,camPitch=.28;
 let mdx=0,mdy=0,mouseDown=false,mouseAim=false;
 const PCOL=[0x29f0ff,0xff3fa4];
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+const renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});renderer.localClippingEnabled=true;
 renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x07060f);
@@ -451,12 +451,12 @@ function buildClips(anims){
   return L;
 }
 function cutMats(rig){if(rig.cutMats)return rig.cutMats;
-  const bones=rig.mesh.skeleton.bones,N=bones.length,mask=bones.map(b=>/(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)?1:0);rig.cutU={value:.42};
+  const bones=rig.mesh.skeleton.bones,N=bones.length,mask=bones.map(b=>/(Left|Right)(Arm|ForeArm|Hand)/.test(b.name)?1:0);rig.cutU={value:.42};rig.armU={value:0};
   const src=rig.mesh.material,L=(Array.isArray(src)?src:[src]).map(m=>{const c=m.clone();
-    c.onBeforeCompile=sh=>{sh.uniforms.armB={value:mask};sh.uniforms.camCut=rig.cutU;
+    c.onBeforeCompile=sh=>{sh.uniforms.armB={value:mask};sh.uniforms.camCut=rig.cutU;sh.uniforms.armCut=rig.armU;
       sh.vertexShader='uniform float armB['+N+'];\nvarying float vArm;\nvarying vec3 vWP;\n'+sh.vertexShader.replace('#include <skinning_vertex>',
         '#include <skinning_vertex>\nvArm=skinWeight.x*armB[int(skinIndex.x)]+skinWeight.y*armB[int(skinIndex.y)]+skinWeight.z*armB[int(skinIndex.z)]+skinWeight.w*armB[int(skinIndex.w)];\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-      sh.fragmentShader='uniform float camCut;\nvarying float vArm;\nvarying vec3 vWP;\n'+sh.fragmentShader.replace('void main() {','void main() {\n if(vArm<.5&&distance(vWP,cameraPosition)<camCut)discard;');};
+      sh.fragmentShader='uniform float camCut;\nuniform float armCut;\nvarying float vArm;\nvarying vec3 vWP;\n'+sh.fragmentShader.replace('void main() {','void main() {\n if(distance(vWP,cameraPosition)<(vArm<.5?camCut:armCut))discard;');};
     c.customProgramCacheKey=()=>'coupeCamera'+N;return c;});
   return rig.cutMats=Array.isArray(src)?L:L[0];}
 const newSt=()=>({w:{},phase:0,fireT:0,fireK:0,vf:0,vr:0,px:null,pz:null,one:null,thr:null,cur:{},twist:0,aimW:0,aimErr:99});
@@ -579,7 +579,7 @@ async function loadRifle3D(){const base='assets/gun/web/';
   const [j,bin]=await Promise.all([fetch(base+'fusil.json').then(okJson),fetch(base+'fusil.bin').then(okBin)]);
   const tl=new THREE.TextureLoader(),tx=f=>{const t=tl.load(base+f);t.flipY=false;t.anisotropy=4;return t;},env=rifleEnv(),mats={vitre:GUN_GLASS};
   for(const k in j.materials){const m=j.materials[k],orm=tx(m.ormMap);
-    mats[k]=new THREE.MeshStandardMaterial({map:tx(m.map),normalMap:tx(m.normalMap),roughnessMap:orm,metalnessMap:orm,aoMap:orm,
+    mats[k]=new THREE.MeshStandardMaterial({clippingPlanes:[GUN_CUT],map:tx(m.map),normalMap:tx(m.normalMap),roughnessMap:orm,metalnessMap:orm,aoMap:orm,
       roughness:m.roughness,metalness:m.metalness,envMap:env,envMapIntensity:.45,side:THREE.DoubleSide,
       color:k==='set1'?0x9a9a9a:0xffffff});}
   const F=(o,n)=>new Float32Array(bin,o.offset,o.length);
@@ -595,7 +595,7 @@ function buildRifle(gunMat,light){
     const LB=new THREE.Box3();for(const p of RIFLE3D.parts)if(p.fam==='loupe'){p.geo.computeBoundingBox();LB.union(p.geo.boundingBox);}
     const LS=1.3,LY=RIFLE3D.sight[1];scope.scale.set(LS,LS,1);scope.position.y=LY*(1-LS);
     const muzzle=new THREE.Object3D();muzzle.position.fromArray(RIFLE3D.muzzle);gun.add(muzzle);
-    const Y=RIFLE3D.sight[1],eye=new THREE.Object3D();eye.position.set(0,Y,-26);gun.add(eye);
+    const Y=RIFLE3D.sight[1],eye=new THREE.Object3D();eye.position.set(0,Y,-16);gun.add(eye);
     const ret=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),HOLO_RET);ret.position.set(0,Y,RIFLE3D.sight[2]+.3);ret.rotation.y=Math.PI;ret.visible=false;ret.renderOrder=5;gun.add(ret);
     return{gun,muzzle,eye,scope,ret,loupe:{rear:LB.min.z,body:gun.children.filter(c=>c.isMesh&&c!==ret)}};}
   const G=rifleGeo(),gun=new THREE.Group();
@@ -650,7 +650,7 @@ function rotRoot(bone,ax,a){if(!bone)return;QP.identity();for(let o=bone.parent;
   VY.copy(ax).applyQuaternion(QP.invert());bone.quaternion.premultiply(QY.setFromAxisAngle(VY,a));}
 const AXX=new THREE.Vector3(1,0,0),AXZ=new THREE.Vector3(0,0,1),GZ=new THREE.Vector3();
 function applyRecoil(p){const k=p.rec||0,B=SOLDAT.bone,g=SOLDAT.gun;if(!g)return;
-  g.position.set(GUN_POS[0],GUN_POS[1],GUN_POS[2]);if(k<1e-3)return;
+  g.position.set(GUN_POS[0],GUN_POS[1],GUN_POS[2]);g.rotation.set(GUN_ROT[0],GUN_ROT[1],GUN_ROT[2]);  if(k<1e-3)return;
   rotRoot(B.Spine2,AXX,-.09*k);rotRoot(B.Spine1,AXX,-.04*k);rotRoot(B.RightShoulder,AXZ,.05*k);
   GZ.set(0,0,1).applyQuaternion(g.quaternion);g.position.addScaledVector(GZ,-4*k);}
 const AQ=new THREE.Quaternion(),AQ2=new THREE.Quaternion(),AD1=new THREE.Vector3(),AD2=new THREE.Vector3(),AM=new THREE.Vector3(),AUP=new THREE.Vector3(0,1,0),AL=new THREE.Vector3();
@@ -2000,7 +2000,7 @@ function updateCam(dt){
   {const lp=!!(p.soldat&&p.magOn&&PRIG&&PRIG.loupe),look=lp&&ads>=.55;
    if(PRIG&&PRIG.scope){PRIG.scope.visible=ads<.55;PRIG.ret.visible=ads>=.55;if(PRIG.loupe)for(const m of PRIG.loupe.body)m.visible=!look;PRIG.mesh.visible=!look;}
    LOUPEV.style.opacity=lp?clamp((ads-.45)/.25,0,1).toFixed(2):0;}
-  if(PRIG){const M=cutMats(PRIG);if(PRIG.mesh.material!==M)PRIG.mesh.material=M;PRIG.cutU.value=p.soldat?.42+1.1*ads:0;}
+  if(PRIG){const M=cutMats(PRIG);if(PRIG.mesh.material!==M)PRIG.mesh.material=M;PRIG.cutU.value=p.soldat?.42+1.1*ads:0;PRIG.armU.value=p.soldat&&ads>.5?1.5:0;}
   ADSV.style.opacity=(ads*.9).toFixed(2);
   if(PRIG&&PRIG.lights){PRIG.lights[0].intensity=1.1*(1-.85*ads);PRIG.lights[1].intensity=1.4*(1-.9*ads);}
   camPos.lerp(new THREE.Vector3(px,py,pz),Math.min(1,dt*(14+40*ads)));
@@ -2008,8 +2008,21 @@ function updateCam(dt){
   const dx_=fx*cp,dy_=-spt,dz_=fz*cp;
   camera.lookAt(toW(camPos.x+dx_*30,camPos.y+dy_*30,camPos.z+dz_*30));
   if(p.soldat)castAim(p,camPos,dx_,dy_,dz_);
+  if(ads>0&&PRIG&&PRIG.gun&&PRIG.eye)alignGun(ads*ads*(3-2*ads));
+  else GUN_CUT.constant=1e6;
   updateCrosshair(p);
 }
+const AG_Q=new THREE.Quaternion(),AG_P=new THREE.Vector3(),AG_S=new THREE.Vector3(),AG_E=new THREE.Vector3(),AG_Q2=new THREE.Quaternion(),AG_PI=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+function alignGun(k){const g=PRIG.gun,par=g.parent;if(!par)return;
+  camera.updateMatrixWorld(true);par.updateMatrixWorld(true);g.updateMatrixWorld(true);
+  g.getWorldScale(AG_S);AG_Q.copy(camera.quaternion).multiply(AG_PI);
+  AG_E.copy(PRIG.eye.position).multiply(AG_S).applyQuaternion(AG_Q);AG_P.copy(camera.position).sub(AG_E);
+  g.getWorldQuaternion(AG_Q2);AG_Q2.slerp(AG_Q,k);g.getWorldPosition(AG_E);AG_E.lerp(AG_P,k);
+  par.worldToLocal(AG_E);g.position.copy(AG_E);
+  par.getWorldQuaternion(AG_Q);g.quaternion.copy(AG_Q.invert().multiply(AG_Q2));g.updateMatrixWorld(true);
+  AG_E.set(0,0,-1).applyQuaternion(camera.quaternion);GUN_CUT.normal.copy(AG_E);
+  GUN_CUT.constant=k>.5?-AG_E.dot(camera.position)-.03:1e6;}
+const GUN_CUT=new THREE.Plane(new THREE.Vector3(0,0,1),1e6);
 const TW=new THREE.Vector3(),EYE=new THREE.Vector3(),ADSV=document.getElementById('adsVig'),LOUPEV=document.getElementById('loupeVig');let camSideK=1;
 function castAim(p,o,dx,dy,dz){
   let t0=(p.x-o.x)*dx+(1.4-o.y)*dy+(p.z-o.z)*dz+.8;if(t0<.3)t0=.3;const T=90;
